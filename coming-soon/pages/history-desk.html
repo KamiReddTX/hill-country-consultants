@@ -1,0 +1,40 @@
+title: History desk · DBW News
+description: Private: add a day to Today in Black Women's History.
+nav: none
+robots: noindex, nofollow
+
+<div class="head">
+  <div class="label">Private &middot; for the DBW News team</div>
+  <h1>History desk</h1>
+  <p>Add a day to Today in Black Women&rsquo;s History. It goes on the home page on its date, and stays on the <a href="today-in-history.html">every-day page</a> after that. A day dated in the future waits until its morning.</p>
+</div>
+
+<main id="main">
+  <section class="sec">
+    <div class="formbox" style="margin-top:0">
+      <form id="desk" novalidate>
+        <label class="field"><span>Desk passcode <b class="req">*</b></span><input type="password" name="passcode" autocomplete="current-password" required></label>
+        <label class="check"><input type="checkbox" name="remember"><span>Remember the passcode on this phone or computer</span></label>
+        <label class="field"><span>Date <b class="req">*</b></span><input type="date" name="date" required></label>
+        <label class="field"><span>Her name <b class="req">*</b></span><input type="text" name="name" required maxlength="120" placeholder="Marie Van Brittan Brown"></label>
+        <label class="field"><span>The graphic <b class="req">*</b></span><input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+        <p class="fine" data-keep hidden>Editing an existing day: leave the graphic empty to keep the one already up.</p>
+        <img class="desk__preview" data-preview alt="" hidden>
+        <label class="field"><span>The paragraph under it <b class="req">*</b></span><textarea name="text" required maxlength="3000" rows="9" placeholder="Leave a blank line between paragraphs."></textarea></label>
+        <label class="field"><span>Describe the graphic for blind readers (optional)</span><input type="text" name="alt" maxlength="400" placeholder="Her name and what the graphic shows"></label>
+        <p class="err" data-err role="alert" tabindex="-1" hidden></p>
+        <button type="submit" class="btn btn--block" data-save>Put it up</button>
+        <div class="done" data-done role="status" hidden tabindex="-1"></div>
+      </form>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="mine-title">
+    <div class="sec__head">
+      <h2 id="mine-title">Every day on the desk</h2>
+      <button type="button" class="btn btn--ink" data-load>Show them</button>
+    </div>
+    <p class="note">Enter the passcode above first. Days waiting for their date are marked <strong>Scheduled</strong>.</p>
+    <ul class="desk__list" data-list></ul>
+  </section>
+</main>

@@ -115,6 +115,7 @@ def give_buttons() -> str:
 
 NAV = [
     ("home", "index.html", "Home"),
+    ("today-in-history", "today-in-history.html", "Today in History"),
     ("past-issues", "past-issues.html", "Past Issues"),
     ("her-flowers", "her-flowers.html", "Her Flowers"),
     ("she-showed-up", "she-showed-up.html", "She Showed Up"),
@@ -132,7 +133,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#14110F">
 <title>{title}</title>
-<meta name="description" content="{description}">
+<meta name="description" content="{description}">{robots}
 <link rel="canonical" href="{canonical}">
 <meta property="og:site_name" content="DBW News">
 <meta property="og:title" content="{title}">
@@ -176,6 +177,7 @@ FOOT = """<footer class="dark">
       <a href="donate.html">Donate</a>
     </nav>
     <nav class="foot__links foot__links--social" aria-label="Listen and follow">
+      <a href="today-in-history.html">Today in Black Women&rsquo;s History</a>
       <a href="past-issues.html">Past issues</a>
       <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Past articles</a>
       <a href="https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph" rel="noopener">Podcast on Spotify</a>
@@ -203,6 +205,7 @@ def build(src: pathlib.Path) -> None:
         description=html.escape(meta["description"], quote=True),
         canonical=canonical,
         site=SITE,
+        robots=('\n<meta name="robots" content="{}">'.format(html.escape(meta["robots"], quote=True)) if meta.get("robots") else ""),
     )
     nav = meta.get("nav", name.replace(".html", ""))
     if nav != "hero":
@@ -220,6 +223,10 @@ def build(src: pathlib.Path) -> None:
     uses_form = "data-dbw-form" in body
     if uses_form:
         out += '<script src="form.js"></script>\n'
+    if "data-history=" in body:
+        out += '<script src="history.js"></script>\n'
+    if 'id="desk"' in body:
+        out += '<script src="desk.js"></script>\n'
     out += "</body>\n</html>\n"
     (ROOT / "public" / name).write_text(out, encoding="utf-8")
     print("built", name)

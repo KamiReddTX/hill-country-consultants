@@ -1,0 +1,8 @@
+{
+  "name": "dbw-news-holding-site",
+  "private": true,
+  "description": "dbw-news.com. Static pages in public/, plus the Netlify functions in netlify/functions.",
+  "dependencies": {
+    "@netlify/blobs": "11.1.9"
+  }
+}
