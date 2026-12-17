@@ -16,3 +16,8 @@
   for = "/story-template.html"
   [headers.values]
     X-Robots-Tag = "noindex"
+
+# Bundle each function into one file. Some libraries (the article-formatting
+# cleaner) are written in a style Netlify's runtime can't load unbundled.
+[functions]
+  node_bundler = "esbuild"

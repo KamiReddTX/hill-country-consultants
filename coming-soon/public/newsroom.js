@@ -117,6 +117,9 @@
         tabs.appendChild(h("a", { href: "#" + t[0], "data-tab": t[0], text: t[1] }));
       });
       route();
+    }).catch(function (e) {
+      var view = $("[data-view]"); view.textContent = "";
+      view.appendChild(h("div", { class: "nr__notice" }, [h("p", { text: "The newsroom could not load: " + e.message + " Refresh the page to try again. If it keeps happening, tell Claude." })]));
     });
   }
   window.addEventListener("hashchange", function () { route(); });
