@@ -183,6 +183,60 @@
     filters.addEventListener("input", draw); filters.addEventListener("submit", function (e) { e.preventDefault(); });
     viewArticles.load();
   }
+  /* Read the first sheet of an Excel .xlsx file in the browser. An .xlsx is a zip of XML files;
+     nothing leaves the device and no outside library is used. */
+  function readXlsx(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+      var eocd = -1;
+      for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      if (eocd < 0) throw new Error("not a zip");
+      var count = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true), files = {};
+      for (var n = 0; n < count; n++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("bad zip");
+        var method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nameLen = dv.getUint16(p + 28, true),
+          extraLen = dv.getUint16(p + 30, true), commentLen = dv.getUint16(p + 32, true), local = dv.getUint32(p + 42, true);
+        var name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen));
+        files[name] = { method: method, size: size, local: local };
+        p += 46 + nameLen + extraLen + commentLen;
+      }
+      function read(name) {
+        var e = files[name]; if (!e) return Promise.resolve("");
+        var start = e.local + 30 + dv.getUint16(e.local + 26, true) + dv.getUint16(e.local + 28, true);
+        var data = u8.subarray(start, start + e.size);
+        if (e.method === 0) return Promise.resolve(dec.decode(data));
+        var ds = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Response(ds).text();
+      }
+      var sheet = files["xl/worksheets/sheet1.xml"] ? "xl/worksheets/sheet1.xml" : Object.keys(files).filter(function (k) { return /^xl\/worksheets\/[^/]+\.xml$/.test(k); }).sort()[0];
+      if (!sheet) throw new Error("no sheet");
+      return Promise.all([read("xl/sharedStrings.xml"), read(sheet)]).then(function (r) {
+        var xml = function (t) { return new DOMParser().parseFromString(t || "<x/>", "application/xml"); };
+        var shared = Array.prototype.map.call(xml(r[0]).getElementsByTagName("si"), function (si) {
+          return Array.prototype.map.call(si.getElementsByTagName("t"), function (t) { return t.textContent; }).join("");
+        });
+        var col = function (ref) { var m = /^([A-Z]+)/.exec(ref || ""), c = 0; if (!m) return -1; for (var k = 0; k < m[1].length; k++) c = c * 26 + m[1].charCodeAt(k) - 64; return c - 1; };
+        var rows = [];
+        Array.prototype.forEach.call(xml(r[1]).getElementsByTagName("row"), function (row) {
+          var out = [];
+          Array.prototype.forEach.call(row.getElementsByTagName("c"), function (c, idx) {
+            var at = col(c.getAttribute("r")); if (at < 0) at = idx;
+            var type = c.getAttribute("t"), v = c.getElementsByTagName("v")[0], val = "";
+            if (type === "s") val = shared[+(v ? v.textContent : -1)] || "";
+            else if (type === "inlineStr") val = Array.prototype.map.call(c.getElementsByTagName("t"), function (t) { return t.textContent; }).join("");
+            else val = v ? v.textContent : "";
+            // Excel stores dates as day numbers; turn the Date column (third) into YYYY-MM-DD.
+            if (at === 2 && /^\d{5}(\.\d+)?$/.test(val) && +val > 20000 && +val < 80000) val = new Date(Date.UTC(1899, 11, 30) + Math.floor(+val) * 86400000).toISOString().slice(0, 10);
+            out[at] = val;
+          });
+          for (var k = 0; k < out.length; k++) if (out[k] == null) out[k] = "";
+          if (out.some(function (x) { return String(x).trim(); })) rows.push(out);
+        });
+        return rows;
+      });
+    });
+  }
+
   /* Paste or upload a list of upcoming articles; each line becomes a private Planned record. */
   function bulkPlan(view) {
     var findSection = function (v) {
@@ -203,7 +257,7 @@
         });
     }
     var area = h("textarea", { rows: 12, placeholder: "One article per line:\nTitle | Section | Date | Content type | Author | Notes\n\nBlack Women and the Georgia Budget | News | 2027-01-12 | News Report | Kami Redd\nThe Price of Child Care | Money & Business | 2027-01-19" });
-    var fileIn = h("input", { type: "file", accept: ".csv,.txt,text/csv,text/plain" });
+    var fileIn = h("input", { type: "file", accept: ".xlsx,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     // A spreadsheet's CSV: quoted cells may contain commas ("American Genocide, Part One").
     function csvRows(t) {
       var rows = [], row = [], cell = "", q = false;
@@ -220,6 +274,13 @@
     }
     fileIn.addEventListener("change", function () {
       var f = fileIn.files[0]; if (!f) return;
+      if (/\.xls$/i.test(f.name)) return toast("That is an older Excel file (.xls). In Excel, choose Save As and pick Excel Workbook (.xlsx), then upload that.", true);
+      if (/\.xlsx$/i.test(f.name)) {
+        return readXlsx(f).then(function (rows) {
+          area.value = rows.map(function (r) { return r.map(function (x) { return String(x).trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n");
+          check();
+        }).catch(function () { toast("That Excel file could not be read. Try saving it again as .xlsx, or as CSV.", true); });
+      }
       f.text().then(function (t) {
         area.value = /\.csv$/i.test(f.name) || f.type === "text/csv" ? csvRows(t).map(function (r) { return r.map(function (x) { return x.trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n") : t;
         check();
@@ -244,9 +305,9 @@
     area.addEventListener("input", check);
     var dlg = h("div", { class: "formbox nr__bulk" }, [
       h("h2", { text: "Add planned articles in bulk" }),
-      h("p", { class: "note", text: "For a month's slate. Each line becomes a private Planned article you fill in later; nothing is published. Separate the parts with | (or upload a CSV from a spreadsheet with the columns in this order). Only the title and section are required. Titles already in the newsroom are skipped." }),
+      h("p", { class: "note", text: "For a month's slate. Each line becomes a private Planned article you fill in later; nothing is published. Separate the parts with | (or upload an Excel or CSV file with the columns in this order). Only the title and section are required. Titles already in the newsroom are skipped." }),
       h("p", { class: "fine", text: "Sections: " + SETUP.sections.map(function (x) { return x.name; }).join(", ") + ". Dates as YYYY-MM-DD." }),
-      field("Paste the list", area), field("Or upload a CSV or text file", fileIn), out,
+      field("Paste the list", area), field("Or upload an Excel (.xlsx) or CSV file", fileIn, "The first sheet is read, with the columns in the order above. A header row is skipped."), out,
       h("div", { class: "nr__actions" }, [
         h("button", { type: "button", class: "btn", text: "Add them as Planned", onclick: function () {
           var rows = check();
