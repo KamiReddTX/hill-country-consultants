@@ -540,3 +540,7 @@ footer { background: var(--ink); color: var(--cream); margin-top: 36px; }
 .rte__area { min-height: 380px; padding: 16px 18px; outline: none; }
 .rte__area:focus { box-shadow: inset 0 0 0 2px var(--red); }
 .rte__count { font-size: 12px; color: var(--text-3); padding: 6px 10px; border-top: 1px solid var(--rule); }
+
+.nr__bad { color: var(--red); }
+.nr__bulk { margin: 12px 0 18px; }
+.nr__bulkcheck ol { font-size: 14px; padding-left: 20px; }

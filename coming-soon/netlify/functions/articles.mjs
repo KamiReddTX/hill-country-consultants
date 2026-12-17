@@ -112,6 +112,23 @@ export default async (req, context) => {
     case "saveHome":
       if (!CAN.manageSite(me)) return deny("arrange the home page");
       return json({ home: await saveHome(st, b.home || {}) });
+    case "bulkPlan": {
+      // A pasted list of upcoming articles, saved as private "Planned" records. Titles already here are skipped.
+      if (!["admin", "editor", "journalist"].includes(me.role)) return deny("add planned articles in bulk");
+      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 200);
+      const all = await allArticles(st);
+      const have = new Set(all.map((a) => a.title.trim().toLowerCase()));
+      const added = [], skipped = [];
+      for (const row of rows) {
+        const title = clean(row.title, 300);
+        if (!title) continue;
+        if (have.has(title.toLowerCase())) { skipped.push(title + " (already in the newsroom)"); continue; }
+        const r = await saveArticle(st, me, { title, section: row.section, contentType: row.contentType, publishAt: row.publishAt || "",
+          author: clean(row.author, 200), notes: clean(row.notes, 2000), status: "planned", body: "" });
+        if (r.error) skipped.push(title + " (" + r.error + ")"); else { added.push(title); have.add(title.toLowerCase()); }
+      }
+      return json({ added, skipped });
+    }
     case "loadPlanning": {
       // The 14-title catalog, as private "Planned" records. Skips any title or link already in use.
       if (!CAN.publish(me)) return deny("load the planning catalog");

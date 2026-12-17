@@ -153,6 +153,7 @@
     var table = h("div", { class: "nr__list" }, [h("p", { class: "note", text: "Loading\u2026" })]);
     view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Articles" }), h("span", { class: "nr__actions" }, [
       h("a", { class: "btn", href: "#edit", text: "New article" }),
+      ["admin", "editor", "journalist"].indexOf(ME.role) >= 0 ? h("button", { class: "btn btn--ink", type: "button", text: "Add planned articles in bulk", onclick: function () { bulkPlan(view); } }) : null,
       isEditor() ? h("button", { class: "btn btn--ink", type: "button", text: "Load the 14-story planning catalog", onclick: function () {
         if (!confirm("Add the 14 working titles as private Planned records? Titles already in the newsroom are skipped. Nothing is published.")) return;
         api("/api/articles", { action: "loadPlanning" }).then(function (d) {
@@ -187,6 +188,87 @@
     viewArticles.load = function () { api("/api/articles", { action: "list" }).then(function (d) { items = d.items; draw(); }).catch(function (e) { table.textContent = e.message; }); };
     filters.addEventListener("input", draw); filters.addEventListener("submit", function (e) { e.preventDefault(); });
     viewArticles.load();
+  }
+  /* Paste or upload a list of upcoming articles; each line becomes a private Planned record. */
+  function bulkPlan(view) {
+    var findSection = function (v) {
+      v = String(v || "").trim().toLowerCase();
+      var hit = SETUP.sections.filter(function (x) { return x.key === v || x.name.toLowerCase() === v || x.name.toLowerCase().replace(/&/g, "and") === v.replace(/&/g, "and"); })[0];
+      return hit ? hit.key : "";
+    };
+    var findType = function (v) { v = String(v || "").trim().toLowerCase(); return SETUP.contentTypes.filter(function (t) { return t.toLowerCase() === v; })[0] || ""; };
+    function parse(text) {
+      return text.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean)
+        .filter(function (line) { return !/^title\s*[|,;\t]/i.test(line); })
+        .map(function (line) {
+          var p = line.split(/\s*[|\t]\s*/);
+          if (p.length === 1 && line.indexOf(",") > 0 && /,\s*\d{4}-\d{2}-\d{2}\s*($|,)/.test(line)) p = line.split(/\s*,\s*/);
+          var date = (p[2] || "").trim();
+          return { title: p[0], sectionText: p[1] || "", section: findSection(p[1]), publishAt: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date + "T14:00:00Z" : "", dateText: date,
+            contentType: findType(p[3]), typeText: p[3] || "", author: p[4] || "", notes: p[5] || "" };
+        });
+    }
+    var area = h("textarea", { rows: 12, placeholder: "One article per line:\nTitle | Section | Date | Content type | Author | Notes\n\nBlack Women and the Georgia Budget | News | 2027-01-12 | News Report | Kami Redd\nThe Price of Child Care | Money & Business | 2027-01-19" });
+    var fileIn = h("input", { type: "file", accept: ".csv,.txt,text/csv,text/plain" });
+    // A spreadsheet's CSV: quoted cells may contain commas ("American Genocide, Part One").
+    function csvRows(t) {
+      var rows = [], row = [], cell = "", q = false;
+      for (var i = 0; i < t.length; i++) {
+        var c = t[i];
+        if (q) { if (c === '"' && t[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+        else if (c === '"') q = true;
+        else if (c === ",") { row.push(cell); cell = ""; }
+        else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+        else cell += c;
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows.filter(function (r) { return r.some(function (x) { return x.trim(); }); });
+    }
+    fileIn.addEventListener("change", function () {
+      var f = fileIn.files[0]; if (!f) return;
+      f.text().then(function (t) {
+        area.value = /\.csv$/i.test(f.name) || f.type === "text/csv" ? csvRows(t).map(function (r) { return r.map(function (x) { return x.trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n") : t;
+        check();
+      });
+    });
+    var out = h("div", { class: "nr__bulkcheck", "aria-live": "polite" });
+    function check() {
+      var rows = parse(area.value); out.textContent = "";
+      if (!rows.length) return rows;
+      var bad = rows.filter(function (r) { return !r.section || (r.dateText && !r.publishAt) || (r.typeText && !r.contentType); });
+      out.appendChild(h("p", { class: "fine", text: rows.length + " articles found." + (bad.length ? " Fix the lines marked below before adding." : " Ready to add.") }));
+      out.appendChild(h("ol", {}, rows.map(function (r) {
+        var problems = [];
+        if (!r.section) problems.push("section \u201c" + r.sectionText + "\u201d not recognized");
+        if (r.dateText && !r.publishAt) problems.push("write the date as YYYY-MM-DD");
+        if (r.typeText && !r.contentType) problems.push("content type \u201c" + r.typeText + "\u201d not recognized");
+        return h("li", { class: problems.length ? "nr__bad" : "" }, [r.title + " \u2192 " + (r.section ? SEC(r.section) : "?") + (r.publishAt ? " \u00b7 " + r.dateText : "") + (r.contentType ? " \u00b7 " + r.contentType : ""),
+          problems.length ? h("strong", { text: " (" + problems.join("; ") + ")" }) : null]);
+      })));
+      return bad.length ? null : rows;
+    }
+    area.addEventListener("input", check);
+    var dlg = h("div", { class: "formbox nr__bulk" }, [
+      h("h2", { text: "Add planned articles in bulk" }),
+      h("p", { class: "note", text: "For a month's slate. Each line becomes a private Planned article you fill in later; nothing is published. Separate the parts with | (or upload a CSV from a spreadsheet with the columns in this order). Only the title and section are required. Titles already in the newsroom are skipped." }),
+      h("p", { class: "fine", text: "Sections: " + SETUP.sections.map(function (x) { return x.name; }).join(", ") + ". Dates as YYYY-MM-DD." }),
+      field("Paste the list", area), field("Or upload a CSV or text file", fileIn), out,
+      h("div", { class: "nr__actions" }, [
+        h("button", { type: "button", class: "btn", text: "Add them as Planned", onclick: function () {
+          var rows = check();
+          if (!rows || !rows.length) return toast(rows === null ? "Fix the marked lines first." : "Paste at least one article.", true);
+          api("/api/articles", { action: "bulkPlan", rows: rows }).then(function (d) {
+            toast("Added " + d.added.length + (d.skipped.length ? "; skipped " + d.skipped.length : "") + ".");
+            out.textContent = ""; if (d.skipped.length) out.appendChild(h("p", { class: "fine", text: "Skipped: " + d.skipped.join("; ") }));
+            area.value = ""; if (viewArticles.load) viewArticles.load();
+          }).catch(function (x) { toast(x.message, true); });
+        } }),
+        h("button", { type: "button", class: "btn btn--ink", text: "Close", onclick: function () { dlg.remove(); } }),
+      ]),
+    ]);
+    var head = view.querySelector(".sec__head");
+    head.parentNode.insertBefore(dlg, head.nextSibling);
+    area.focus();
   }
   function copyLink(path) {
     var url = "https://www.dbw-news.com" + path;
