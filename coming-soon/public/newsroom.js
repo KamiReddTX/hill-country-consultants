@@ -149,6 +149,7 @@
       field("Topic", select("topic", [["", "Any topic"]].concat(SETUP.taxonomy.topics.map(function (t) { return [t.key, t.name]; })))),
       field("Author", h("input", { type: "search", name: "author" })),
       field("Published from", h("input", { type: "date", name: "from" })),
+      h("label", { class: "check" }, [h("input", { type: "checkbox", name: "mineOnly" }), h("span", { text: " Assigned to me" })]),
     ]);
     var table = h("div", { class: "nr__list" }, [h("p", { class: "note", text: "Loading\u2026" })]);
     view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Articles" }), h("span", { class: "nr__actions" }, [
@@ -158,21 +159,23 @@
     view.appendChild(filters); view.appendChild(table);
     var items = [];
     function draw() {
-      var f = {}; $$("input,select", filters).forEach(function (i) { f[i.name] = i.value.toLowerCase(); });
+      var f = {}; $$("input,select", filters).forEach(function (i) { f[i.name] = i.type === "checkbox" ? i.checked : i.value.toLowerCase(); });
       var rows = items.filter(function (a) {
         return (!f.q || (a.title + " " + a.author).toLowerCase().indexOf(f.q) >= 0) && (!f.status || a.status === f.status) &&
           (!f.section || a.section === f.section || a.secondary.indexOf(f.section) >= 0) && (!f.topic || a.topics.indexOf(f.topic) >= 0) &&
-          (!f.author || (a.author || "").toLowerCase().indexOf(f.author) >= 0) && (!f.from || (a.publishAt || "") >= f.from);
+          (!f.author || ((a.author || "") + " " + (a.assigned || []).join(" ")).toLowerCase().indexOf(f.author) >= 0) && (!f.from || (a.publishAt || "") >= f.from) &&
+          (!f.mineOnly || a.assignedToMe);
       });
       table.textContent = "";
       if (!rows.length) { table.appendChild(h("p", { class: "note", text: items.length ? "Nothing matches those filters." : "No articles yet. Choose New article to write the first one." })); return; }
       table.appendChild(h("table", { class: "nr__table" }, [
-        h("thead", {}, [h("tr", {}, ["Title", "Status", "Section", "Author", "Published", "Words", ""].map(function (t) { return h("th", { scope: "col", text: t }); }))]),
+        h("thead", {}, [h("tr", {}, ["Title", "Status", "Section", "Author", "Assigned to", "Published", "Words", ""].map(function (t) { return h("th", { scope: "col", text: t }); }))]),
         h("tbody", {}, rows.map(function (a) {
           return h("tr", {}, [
             h("td", {}, [h("a", { href: "#edit/" + a.id, text: a.title }), a.featured ? h("span", { class: "nr__pill", text: "Featured" }) : null]),
             h("td", {}, [h("span", { class: "nr__status nr__status--" + a.status, text: STAT(a.status) })]),
             h("td", { text: (a.sectionName || "To choose") + (a.feature ? " \u00b7 " + a.feature : "") }), h("td", { text: a.author || "" }),
+            h("td", { text: (a.assigned || []).join(", ") }),
             h("td", { text: a.publishAt ? fmt(a.publishAt) : a.planMonth ? "Planned for " + new Date(a.planMonth + "-15").toLocaleString([], { month: "short", year: "numeric" }) : "" }), h("td", { text: String(a.words || 0) }),
             h("td", {}, [a.status === "published" || a.status === "scheduled" ? h("button", { type: "button", class: "linkbtn", text: "Copy link", onclick: function () { copyLink(a.url); } }) : null]),
           ]);
@@ -240,7 +243,7 @@
               else if (type === "inlineStr") val = textOf(c);
               else val = v ? v.textContent : "";
               // Excel stores dates as day numbers; turn the Date column (third) into YYYY-MM-DD.
-              if (at === 2 && /^\d{5}(\.\d+)?$/.test(val) && +val > 20000 && +val < 80000) val = new Date(Date.UTC(1899, 11, 30) + Math.floor(+val) * 86400000).toISOString().slice(0, 10);
+              if (/^\d{5}(\.\d+)?$/.test(val) && +val > 40000 && +val < 60000 && c.getAttribute("s")) val = new Date(Date.UTC(1899, 11, 30) + Math.floor(+val) * 86400000).toISOString().slice(0, 10);
               out[at] = val;
             });
             for (var k = 0; k < out.length; k++) if (out[k] == null) out[k] = "";
@@ -248,15 +251,9 @@
           });
           return rows;
         }
-        // Use the first tab that has something on it.
-        var tryAt = function (i) {
-          if (i >= sheets.length) return { rows: [], sheet: "", sheets: sheets.map(function (s) { return s.name; }) };
-          return read(sheets[i].path).then(function (t) {
-            var rows = parseSheet(t);
-            return rows.length ? { rows: rows, sheet: sheets[i].name, sheets: sheets.map(function (s) { return s.name; }) } : tryAt(i + 1);
-          });
-        };
-        return tryAt(0);
+        // Every tab, in the order Excel shows them.
+        return Promise.all(sheets.map(function (sh) { return read(sh.path).then(function (t) { return { name: sh.name, rows: parseSheet(t) }; }); }))
+          .then(function (tabs) { return { tabs: tabs }; });
       });
     });
   }
@@ -379,27 +376,84 @@
       if (cell || row.length) { row.push(cell); rows.push(row); }
       return rows.filter(function (r) { return r.some(function (x) { return x.trim(); }); });
     }
+    // Turn a sheet's rows into upload lines (Title | Section | Date | Type | Author | Notes).
+    // Finds the heading row and reads columns by name, so any column order works; rows without a
+    // story are skipped, a cell holding several stories (one per line) becomes several, and a month
+    // in the title rows above the headings ("JANUARY 2027") is used when a story has no date.
+    var MONTHNAMES = /(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{4})/i;
+    function toLines(rows) {
+      var hn = function (v) { return String(v || "").trim().toLowerCase().replace(/\s+/g, " "); };
+      var isTitle = function (v) { return /^(title|headline|article|working title|stor(y|ies)( ?\/ ?assignments?)?)$/.test(hn(v)); };
+      var hi = -1;
+      for (var i = 0; i < Math.min(rows.length, 20); i++) if (rows[i].some(isTitle)) { hi = i; break; }
+      if (hi < 0) return { lines: rows.map(function (r) { return r.map(function (x) { return String(x).trim().replace(/\|/g, "/"); }).join(" | "); }), count: rows.length };
+      var head = rows[hi].map(hn), find = function (re) { for (var k = 0; k < head.length; k++) if (re.test(head[k])) return k; return -1; };
+      var C = {
+        title: head.findIndex ? head.findIndex(function (x) { return isTitle(x); }) : find(/^(title|stor)/),
+        slot: find(/^(recurring slot|column|slot|feature|magazine feature)$/), section: find(/^section$/), source: find(/^source section$/),
+        dept: find(/^department$/), date: find(/^(date|date on source|publish date|publication date|run date|target date|planned for)$/),
+        type: find(/^(content type|story type|type)$/), author: find(/^(author|writer|byline)$/),
+        notes: head.map(function (x, k) { return /notes/.test(x) ? k : -1; }).filter(function (k) { return k >= 0; }),
+        status: find(/status/),
+      };
+      var month = ""; rows.slice(0, hi).forEach(function (r) { r.forEach(function (c) { var m = MONTHNAMES.exec(String(c)); if (m && !month) month = m[1] + " " + m[2]; }); });
+      var cell = function (r, k) { return k >= 0 && r[k] != null ? String(r[k]).trim() : ""; };
+      var lines = [];
+      rows.slice(hi + 1).forEach(function (r) {
+        var titles = cell(r, C.title).split(/\n+/).map(function (t) { return t.trim(); }).filter(Boolean);
+        if (!titles.length) return;
+        var dept = cell(r, C.dept), notes = C.notes.map(function (k) { return cell(r, k); }).filter(Boolean).join(" ");
+        var status = cell(r, C.status);
+        if (status && !/^on lineup$/i.test(status)) notes = (notes ? notes + " " : "") + "[Lineup status: " + status + "]";
+        if (dept && notes.toLowerCase().indexOf(dept.toLowerCase() + ".") !== 0) notes = dept + ". " + notes;
+        var section = cell(r, C.slot) || cell(r, C.section) || cell(r, C.source);
+        titles.forEach(function (t) {
+          lines.push([t, section, cell(r, C.date) || month, cell(r, C.type), cell(r, C.author), notes.trim()]
+            .map(function (x) { return String(x).replace(/\|/g, "/").replace(/\s*\n\s*/g, " "); }).join(" | "));
+        });
+      });
+      return { lines: lines, count: lines.length };
+    }
+    var tabPick = h("select", { "aria-label": "Which tab to read" });
+    var tabField = field("Which tab", tabPick); tabField.hidden = true;
+    var tabsRead = [], fileName = "";
+    function useTab(i) {
+      var t = tabsRead[i]; if (!t) return;
+      area.value = t.conv.lines.join("\n");
+      check();
+      out.insertBefore(h("p", { class: "fine", text: "Read " + t.conv.count + (t.conv.count === 1 ? " story" : " stories") + " from the \u201c" + t.name + "\u201d tab of " + fileName + ". Review them below, then tap the Add them as Planned button." }), out.firstChild);
+    }
+    tabPick.addEventListener("change", function () { useTab(+tabPick.value); });
     fileIn.addEventListener("change", function () {
       var f = fileIn.files[0]; if (!f) return;
+      tabField.hidden = true;
       if (/\.xls$/i.test(f.name)) return toast("That is an older Excel file (.xls). In Excel, choose Save As and pick Excel Workbook (.xlsx), then upload that.", true);
       if (/\.xlsx$/i.test(f.name)) {
         out.textContent = ""; out.appendChild(h("p", { class: "fine", text: "Reading " + f.name + "\u2026" }));
         return readXlsx(f).then(function (res) {
-          out.textContent = "";
-          if (!res.rows.length) {
-            out.appendChild(h("p", { class: "nr__bad", text: "No rows were found in " + f.name + (res.sheets.length ? " (tabs: " + res.sheets.join(", ") + ")" : "") + ". Check that the titles are typed into the cells, starting in column A." }));
+          out.textContent = ""; fileName = f.name;
+          tabsRead = res.tabs.map(function (t) { return { name: t.name, conv: toLines(t.rows) }; });
+          var best = -1;
+          tabsRead.forEach(function (t, i) {
+            if (!t.conv.count) return;
+            if (best < 0 || t.conv.count > tabsRead[best].conv.count || (t.conv.count === tabsRead[best].conv.count && /detail/i.test(t.name))) best = i;
+          });
+          if (best < 0) {
+            out.appendChild(h("p", { class: "nr__bad", text: "No stories were found in " + f.name + " (tabs: " + res.tabs.map(function (t) { return t.name; }).join(", ") + "). Check that each story's title is typed in, under a heading such as Title or Story." }));
             return;
           }
-          area.value = res.rows.map(function (r) { return r.map(function (x) { return String(x).trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n");
-          var rows = check();
-          out.insertBefore(h("p", { class: "fine", text: "Read " + res.rows.length + (res.rows.length === 1 ? " row" : " rows") + " from the \u201c" + res.sheet + "\u201d tab of " + f.name + ". Review them below, then tap Add them as Planned." }), out.firstChild);
+          tabPick.textContent = "";
+          tabsRead.forEach(function (t, i) { tabPick.appendChild(h("option", { value: String(i), text: t.name + " (" + (t.conv.count ? t.conv.count + (t.conv.count === 1 ? " story" : " stories") : "no stories") + ")", disabled: !t.conv.count })); });
+          tabPick.value = String(best);
+          tabField.hidden = tabsRead.filter(function (t) { return t.conv.count; }).length < 2;
+          useTab(best);
         }).catch(function (e) {
           out.textContent = "";
           out.appendChild(h("p", { class: "nr__bad", text: "That Excel file could not be read: " + e.message }));
         });
       }
       f.text().then(function (t) {
-        area.value = /\.csv$/i.test(f.name) || f.type === "text/csv" ? csvRows(t).map(function (r) { return r.map(function (x) { return x.trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n") : t;
+        area.value = /\.csv$/i.test(f.name) || f.type === "text/csv" ? toLines(csvRows(t)).lines.join("\n") : t;
         check();
       });
     });
@@ -429,7 +483,7 @@
       h("h2", { text: "Add planned articles in bulk" }),
       h("p", { class: "note", text: "For a month's slate. Each line becomes a private Planned article you fill in later; nothing is published. Separate the parts with | (or upload an Excel or CSV file with the columns in this order). Only the title is required. Section names from the 2027 Editorial Blueprint (Her Body, She Was Here, Kitchen Table Money…) are matched to the website's sections, and a month like “Feb 2027” works as the date. Titles already in the newsroom are skipped." }),
       h("p", { class: "fine", text: "Sections: " + SETUP.sections.map(function (x) { return x.name; }).join(", ") + ". Dates as YYYY-MM-DD." }),
-      field("Paste the list", area), field("Or upload an Excel (.xlsx) or CSV file", fileIn, "The first sheet is read, with the columns in the order above. A header row is skipped."), out,
+      field("Paste the list", area), field("Or upload an Excel (.xlsx) or CSV file", fileIn, "Columns are read by their headings (Title or Story, Section or Recurring slot, Date, Type, Author, Notes), in any order. With several tabs, you choose which to read."), tabField, out,
       h("div", { class: "nr__actions" }, [
         h("button", { type: "button", class: "btn", text: "Add them as Planned", onclick: function () {
           var rows = check();
@@ -619,6 +673,7 @@
     var secOpts = SETUP.sections.map(function (s) { return [s.key, s.name]; });
     var topicOpts = SETUP.taxonomy.topics.map(function (t) { return [t.key, t.name]; });
     var placeOpts = SETUP.taxonomy.places.map(function (t) { return [t.key, t.name]; });
+    var assignBox = checks("assignees", (SETUP.staff || []).map(function (u) { return [u.id, u.name]; }), a.authorIds || (a.id ? [] : [ME.id]));
     var secondary = checks("secondary", secOpts, a.secondary), topics = checks("topics", topicOpts, a.topics), places = checks("places", placeOpts, a.places);
 
     // featured photo
@@ -766,7 +821,9 @@
           h("div", { class: "nr__pvprev", "data-pvprev": "" }),
         ], true),
         group("Featured photo", [imgBox], !!image),
-        group("Bylines", [field("Author", I("author", a.author || (a.id ? "" : ME.name))), field("Contributing authors", I("contributors", a.contributors)), field("About the author", T("authorBio", a.authorBio || (a.id ? "" : ME.bio), 3))]),
+        group("Bylines and assignment", [
+          isEditor() && SETUP.staff && SETUP.staff.length ? field("Assigned to", assignBox, "Assigned writers see this story in their Articles list and can write it. To add someone, create their login in the Staff tab.") : null,
+          field("Author (as printed on the story)", I("author", a.author || (a.id ? "" : ME.name))), field("Contributing authors", I("contributors", a.contributors)), field("About the author", T("authorBio", a.authorBio || (a.id ? "" : ME.bio), 3))]),
         group("Topics and places", [field("Topics", topics), field("Places", places), field("Tags (comma separated)", I("tags", (a.tags || []).join(", ")))]),
         group("Series and related reporting", [
           field("Series", select("seriesId", seriesOpts, a.seriesId)), field("Part", I("seriesPart", a.seriesPart, { placeholder: "e.g. Part One, or Update" })),
@@ -803,6 +860,7 @@
         id: a.id, baseUpdatedAt: base, title: v("title"), subtitle: v("subtitle"), summary: v("summary"), preview: v("preview"), body: body.get(),
         author: v("author"), contributors: v("contributors"), authorBio: v("authorBio"), section: v("section"), secondary: checked(secondary),
         contentType: v("contentType"), topics: checked(topics), places: checked(places), feature: v("feature"), planMonth: v("planMonth"),
+        assignees: isEditor() && SETUP.staff && SETUP.staff.length ? checked(assignBox) : undefined,
         tags: v("tags").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"),
         related: v("related").split(",").map(function (s) { return s.trim(); }).filter(Boolean),

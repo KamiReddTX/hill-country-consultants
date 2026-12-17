@@ -45,14 +45,17 @@ export default async (req, context) => {
   switch (b.action) {
     case "setup": {
       const series = await allSeries(st);
+      const staffList = CAN.editAnyArticle(me) ? (await staffUsers(st)).filter((u) => !u.disabled).map((u) => ({ id: u.id, name: u.name, role: u.role })) : [];
       return json({ sections: SECTIONS, contentTypes: CONTENT_TYPES, statuses: STATUSES, components: COMPONENTS, homeBlocks: HOME_BLOCKS,
-        taxonomy: await taxonomy(st), series: series.map((s) => ({ id: s.id, title: s.title, slug: s.slug })) });
+        taxonomy: await taxonomy(st), series: series.map((s) => ({ id: s.id, title: s.title, slug: s.slug })), staff: staffList });
     }
     case "list": {
       // The private dashboard: every article this person may see, filtered. No bodies.
       const all = await allArticles(st);
       const mine = all.filter((a) => CAN.editAnyArticle(me) || canEdit(me, a));
-      return json({ items: mine.map((a) => ({ ...card(a, 20), status: a.status, words: a.words || 0, updatedByName: a.updatedByName || "", mine: a.createdBy === me.id })) });
+      const names = Object.fromEntries((await staffUsers(st)).map((u) => [u.id, u.name]));
+      return json({ items: mine.map((a) => ({ ...card(a, 20), status: a.status, words: a.words || 0, updatedByName: a.updatedByName || "", mine: a.createdBy === me.id,
+        assigned: (a.authorIds || []).map((id) => names[id]).filter(Boolean), assignedToMe: (a.authorIds || []).includes(me.id) })) });
     }
     case "get": {
       const a = await getArticle(st, clean(b.id, 40));
@@ -118,6 +121,8 @@ export default async (req, context) => {
       const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 200);
       const all = await allArticles(st);
       const have = new Set(all.map((a) => a.title.trim().toLowerCase()));
+      // An author who has a staff account (matched by name) is assigned the story.
+      const byName = Object.fromEntries((await staffUsers(st)).filter((u) => !u.disabled).map((u) => [u.name.trim().toLowerCase(), u.id]));
       const added = [], skipped = [];
       for (const row of rows) {
         const title = clean(row.title, 300);
@@ -125,7 +130,8 @@ export default async (req, context) => {
         if (have.has(title.toLowerCase())) { skipped.push(title + " (already in the newsroom)"); continue; }
         const r = await saveArticle(st, me, { title, section: row.section || "", contentType: row.contentType, publishAt: row.publishAt || "",
           planMonth: row.planMonth || "", feature: clean(row.feature, 120), topics: Array.isArray(row.topics) ? row.topics : [],
-          author: clean(row.author, 200), notes: clean(row.notes, 2000), status: "planned", body: "" });
+          author: clean(row.author, 200), notes: clean(row.notes, 2000), status: "planned", body: "",
+          ...(byName[clean(row.author, 200).toLowerCase()] && CAN.editAnyArticle(me) ? { assignees: [byName[clean(row.author, 200).toLowerCase()]] } : {}) });
         if (r.error) skipped.push(title + " (" + r.error + ")"); else { added.push(title); have.add(title.toLowerCase()); }
       }
       return json({ added, skipped });
@@ -151,5 +157,10 @@ export default async (req, context) => {
   }
   return json({ error: "Unknown action." }, 400);
 };
+
+async function staffUsers(st) {
+  const { blobs } = await st.list({ prefix: "users/" });
+  return (await Promise.all(blobs.map((b) => st.get(b.key, { type: "json" })))).filter(Boolean);
+}
 
 export const config = { path: "/api/articles" };

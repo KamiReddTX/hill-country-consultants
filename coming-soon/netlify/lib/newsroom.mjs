@@ -208,6 +208,14 @@ export async function saveArticle(st, user, input) {
     public: CAN.publishDocuments(user) ? d.public === true : !!existing?.documents?.find((x) => x.mediaId === d.mediaId && x.public),
   })).filter((d) => d.title && (d.mediaId || /^https:\/\//.test(d.url)));
 
+  // Who the story is assigned to. Editors and administrators choose; the assigned writers can then open and write it.
+  let authorIds = existing?.authorIds || [user.id];
+  if (CAN.editAnyArticle(user) && Array.isArray(input.assignees)) {
+    const ids = [...new Set(input.assignees.map((x) => clean(x, 40)).filter(Boolean))].slice(0, 10);
+    authorIds = [];
+    for (const uid of ids) if (await st.get("users/" + uid, { type: "json" })) authorIds.push(uid);
+  }
+
   const words = wordCount(body);
   const a = {
     ...(existing || {}),
@@ -215,7 +223,7 @@ export async function saveArticle(st, user, input) {
     subtitle: clean(input.subtitle, 400), summary: clean(input.summary, 1200), preview: clean(input.preview, 900),
     body, text: textOf(body), words, minutes: readingMinutes(words),
     author: clean(input.author, 200), contributors: clean(input.contributors, 400), authorBio: clean(input.authorBio, 1500),
-    authorIds: existing?.authorIds || [user.id],
+    authorIds,
     section, secondary: ARR(input.secondary, 8).filter((k) => SECTION[k] && k !== section),
     contentType: CONTENT_TYPES.includes(input.contentType) ? input.contentType : "",
     topics: ARR(input.topics), places: ARR(input.places), tags: ARR(input.tags, 40),
