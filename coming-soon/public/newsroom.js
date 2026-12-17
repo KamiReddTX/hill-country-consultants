@@ -823,7 +823,7 @@
         group("Featured photo", [imgBox], !!image),
         group("Bylines and assignment", [
           isEditor() && SETUP.staff && SETUP.staff.length ? field("Assigned to", assignBox, "Assigned writers see this story in their Articles list and can write it. To add someone, create their login in the Staff tab.") : null,
-          field("Author (as printed on the story)", I("author", a.author || (a.id ? "" : ME.name))), field("Contributing authors", I("contributors", a.contributors)), field("About the author", T("authorBio", a.authorBio || (a.id ? "" : ME.bio), 3))]),
+          field("Author (as printed on the story)", I("author", a.author || (a.id ? "" : ME.name))), field("Contributing authors", I("contributors", a.contributors)), field("About the author", T("authorBio", a.authorBio || (a.id ? "" : ME.bio), 3))], isEditor()),
         group("Topics and places", [field("Topics", topics), field("Places", places), field("Tags (comma separated)", I("tags", (a.tags || []).join(", ")))]),
         group("Series and related reporting", [
           field("Series", select("seriesId", seriesOpts, a.seriesId)), field("Part", I("seriesPart", a.seriesPart, { placeholder: "e.g. Part One, or Update" })),
