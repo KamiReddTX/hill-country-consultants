@@ -97,7 +97,7 @@ export function cleanHTML(html) {
   }).replace(/<p>\s*(<br\s*\/?>)?\s*<\/p>/g, "").trim();
 }
 export function textOf(html) {
-  return sanitizeHtml(String(html || "").replace(/<\/(p|h\d|li|blockquote|figcaption|td|th)>/g, " $&"), { allowedTags: [], allowedAttributes: {} })
+  return sanitizeHtml(String(html || "").replace(/<\/(p|h\d|li|blockquote|figcaption|td|th|div)>|<br\s*\/?>/g, " $&"), { allowedTags: [], allowedAttributes: {} })
     .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/\s+/g, " ").trim();
 }

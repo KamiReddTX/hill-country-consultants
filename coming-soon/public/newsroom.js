@@ -224,7 +224,7 @@
     var status = h("div", { class: "rte__count", "aria-live": "polite" });
     function cmd(c, v) { area.focus(); document.execCommand(c, false, v); changed(); }
     function block(tag) { cmd("formatBlock", tag); }
-    function changed() { var w = (area.innerText || "").trim().split(/\s+/).filter(Boolean).length; status.textContent = w + " words \u00b7 about " + Math.max(1, Math.round(w / 230)) + " min read"; if (opts.onchange) opts.onchange(); }
+    function changed(quiet) { var w = (area.innerText || "").trim().split(/\s+/).filter(Boolean).length; status.textContent = w + " words \u00b7 about " + Math.max(1, Math.round(w / 230)) + " min read"; if (opts.onchange && quiet !== true) opts.onchange(); }
     function insertHTML(html) { area.focus(); document.execCommand("insertHTML", false, html); changed(); }
     function pickFile(accept, cb) { var i = h("input", { type: "file", accept: accept }); i.addEventListener("change", function () { if (i.files[0]) cb(i.files[0]); }); i.click(); }
     var esc = function (s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
@@ -292,10 +292,25 @@
       if (!html) return;
       e.preventDefault(); insertHTML(cleanPaste(html));
     });
-    area.addEventListener("input", changed);
+    area.addEventListener("input", function () { changed(); });
+    // Typing makes loose lines and <div>s; every top-level line becomes a proper paragraph.
+    area.addEventListener("focus", function () { try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) {} if (!area.innerHTML.trim()) area.innerHTML = "<p><br></p>"; });
+    function normalize() {
+      var out = [], para = null;
+      Array.prototype.slice.call(area.childNodes).forEach(function (n) {
+        var inline = n.nodeType === 3 || (n.nodeType === 1 && /^(STRONG|B|EM|I|U|S|A|SUP|SUB|SPAN|BR|CITE)$/.test(n.tagName));
+        if (inline) { if (n.nodeType === 3 && !n.textContent.trim() && !para) return; para = para || document.createElement("p"); para.appendChild(n); return; }
+        if (para) { out.push(para); para = null; }
+        if (n.nodeType === 1 && n.tagName === "DIV" && !n.className) { var pp = document.createElement("p"); pp.innerHTML = n.innerHTML; out.push(pp); return; }
+        out.push(n);
+      });
+      if (para) out.push(para);
+      area.textContent = ""; out.forEach(function (n) { area.appendChild(n); });
+      return area.innerHTML.replace(/<p>(\s|<br>)*<\/p>/g, "");
+    }
     var wrap = h("div", { class: "rte" }, [bar, area, status]);
-    changed();
-    return { el: wrap, area: area, get: function () { return area.innerHTML; }, set: function (v) { area.innerHTML = v || ""; changed(); }, insert: insertHTML };
+    changed(true);
+    return { el: wrap, area: area, get: function () { return normalize(); }, set: function (v) { area.innerHTML = v || ""; changed(); }, insert: insertHTML };
   }
 
   /* ---------- writing and editing an article ---------- */
