@@ -10,3 +10,9 @@
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# The empty shell that /story/<slug> pages are poured into: not a page to index.
+[[headers]]
+  for = "/story-template.html"
+  [headers.values]
+    X-Robots-Tag = "noindex"

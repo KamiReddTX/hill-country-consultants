@@ -3,6 +3,8 @@
   "private": true,
   "description": "dbw-news.com. Static pages in public/, plus the Netlify functions in netlify/functions.",
   "dependencies": {
-    "@netlify/blobs": "11.1.9"
+    "@netlify/blobs": "11.1.9",
+    "mammoth": "^1.13.0",
+    "sanitize-html": "^2.18.2"
   }
 }

@@ -311,3 +311,49 @@ footer { background: var(--ink); color: var(--cream); margin-top: 36px; }
 .desk__list li span { flex: 1 1 160px; }
 .desk__btn { font: inherit; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; padding: 9px 12px; min-height: 40px; border: 1px solid var(--ink); background: var(--white); color: var(--ink); cursor: pointer; }
 .desk__btn--red { border-color: var(--red); color: var(--red); }
+
+/* ---- newsroom: story cards, story page, volunteer ------------------------ */
+.go-pair { display: inline-flex; flex-wrap: wrap; gap: 6px 16px; }
+.scards { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.scard { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--rule); background: var(--white); color: var(--ink); text-decoration: none; }
+.scard:hover { border-color: var(--ink); color: var(--ink); }
+.scard__img { aspect-ratio: 3 / 2; overflow: hidden; background: var(--paper-2); }
+.scard__img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scard__body { padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.scard__section { font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; color: var(--red); }
+.scard__title { font-family: var(--serif); font-size: 22px; line-height: 1.18; font-weight: 600; margin: 0; }
+.scard--text .scard__title { font-size: 25px; }
+.scard__dek { font-size: 15px; line-height: 1.55; color: var(--text-2); margin: 0; }
+.scard__meta { margin-top: auto; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); font-weight: 700; }
+@media (min-width: 721px) { .scards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; } }
+
+.story { max-width: 720px; margin: 0 auto; padding: 30px 20px 10px; }
+.story__head { border-bottom: 1px solid var(--rule); padding-bottom: 18px; margin-bottom: 22px; }
+.story__section { display: inline-block; text-decoration: none; margin-bottom: 10px; }
+.story h1 { font-family: var(--serif); font-size: 34px; line-height: 1.08; letter-spacing: -0.01em; font-weight: 600; margin: 0 0 12px; }
+.story__dek { font-family: var(--serif); font-size: 20px; line-height: 1.4; color: var(--text-2); margin: 0 0 14px; }
+.story__meta { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--text-3); }
+.story__fig { margin: 0 0 24px; }
+.story__fig img { display: block; width: 100%; height: auto; }
+.story__fig figcaption { font-size: 13px; line-height: 1.5; color: var(--text-3); margin-top: 8px; }
+.story__credit { text-transform: uppercase; letter-spacing: 0.1em; font-size: 10.5px; }
+.story__body p { font-family: var(--serif); font-size: 19px; line-height: 1.7; color: var(--ink); margin: 0 0 20px; }
+.story__body h2 { font-family: var(--sans); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; margin: 32px 0 12px; }
+.story__body blockquote { margin: 28px 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--red); font-family: var(--serif); font-size: 24px; line-height: 1.35; font-style: italic; }
+.story__foot { border-top: 1px solid var(--rule); padding-top: 16px; margin-top: 10px; }
+@media (min-width: 721px) { .story { padding-top: 44px; } .story h1 { font-size: 46px; } .story__dek { font-size: 23px; } .story__body p { font-size: 20px; } }
+
+.role { border: 1px solid var(--rule); background: var(--white); padding: 20px 18px; margin: 16px 0 0; }
+.role__title { font-family: var(--serif); font-size: 24px; line-height: 1.15; font-weight: 600; margin: 0 0 6px; }
+.role__facts { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--red); margin: 0 0 12px; }
+.role p { font-size: 15.5px; line-height: 1.65; color: var(--text-2); margin: 0 0 12px; }
+.role .ticks { margin: 0 0 14px; }
+
+.desk__tabs { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 6px; }
+.desk__tabs a { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+@media (min-width: 721px) { .row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.desk__help { margin: -4px 0 16px; font-size: 14px; }
+.desk__help summary { cursor: pointer; font-weight: 700; }
+.desk__help code { background: var(--paper-2); padding: 1px 4px; }
+.inline-check { display: inline-flex; align-items: center; gap: 4px; }

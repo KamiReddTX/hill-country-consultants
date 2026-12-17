@@ -113,15 +113,30 @@ def give_buttons() -> str:
         return '<div class="give">' + "".join(links) + '</div><p class="fine">You choose the amount on the next screen, a secure Stripe checkout.</p>'
     return '<div class="give-soon">' + other_ways() + '</div>'
 
+# The news sections, in menu order. Keep in step with SECTIONS in netlify/lib/newsroom.mjs.
+NEWS_NAV = [
+    ("news", "news", "News"),
+    ("the-long-look", "the-long-look", "The Long Look"),
+    ("leadership", "leadership", "Leadership &amp; Influence"),
+    ("money-business", "money-business", "Money &amp; Business"),
+    ("health-wellness", "health-wellness", "Health &amp; Wellness"),
+    ("education-career", "education-career", "Education &amp; Career"),
+    ("culture", "culture", "Culture"),
+    ("history-heritage", "history-heritage", "History &amp; Heritage"),
+    ("my-two-cents", "my-two-cents", "My Two Cents"),
+]
+# Everything else in the menu.
 NAV = [
     ("home", "index.html", "Home"),
-    ("today-in-history", "today-in-history.html", "Today in History"),
+    ("search", "search", "Search"),
+    ("today-in-history", "today-in-history.html", "Today in Black Women&rsquo;s History"),
     ("past-issues", "past-issues.html", "Past Issues"),
     ("her-flowers", "her-flowers.html", "Her Flowers"),
     ("she-showed-up", "she-showed-up.html", "She Showed Up"),
     ("be-featured", "be-featured.html", "Be Featured"),
     ("letters", "letters.html", "DBW Letters"),
     ("write-for-us", "write-for-us.html", "Write for Us"),
+    ("volunteer", "volunteer.html", "Volunteer"),
     ("advertise", "advertise.html", "Advertise"),
     ("donate", "donate.html", "Donate"),
 ]
@@ -138,13 +153,13 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:site_name" content="DBW News">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
-<meta property="og:image" content="{site}/dbw-news-seal-512.png">
+<meta property="og:image" content="{image}">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="dbw-news-seal-64.png">
 <link rel="apple-touch-icon" href="dbw-news-seal-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Archivo:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Poppins:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -157,10 +172,10 @@ BAR = """<header class="bar dark">
     <a class="bar__brand" href="index.html"><img src="dbw-news-seal-64.png" alt="" width="36" height="36">DBW News</a>
     <details class="menu">
       <summary class="menu__btn"><span class="menu__icon" aria-hidden="true"></span>Menu</summary>
-      <nav class="menu__list" aria-label="Site menu">{links}</nav>
+      <nav class="menu__list" aria-label="Site menu"><span class="menu__group">The news</span>{news}<span class="menu__group">DBW News</span>{links}</nav>
     </details>
   </div>
-  <nav class="tabs" aria-label="Site">{links}</nav>
+  <nav class="tabs" aria-label="News sections">{news}</nav>
 </header>
 """
 
@@ -173,10 +188,25 @@ FOOT = """<footer class="dark">
       <a href="be-featured.html">Be featured</a>
       <a href="letters.html">DBW Letters</a>
       <a href="write-for-us.html">Write for us</a>
+      <a href="volunteer.html">Volunteer</a>
       <a href="advertise.html">Advertise</a>
       <a href="donate.html">Donate</a>
     </nav>
+    <nav class="foot__links" aria-label="The news">
+      <a href="news">News</a>
+      <a href="the-long-look">The Long Look</a>
+      <a href="leadership">Leadership &amp; Influence</a>
+      <a href="money-business">Money &amp; Business</a>
+      <a href="health-wellness">Health &amp; Wellness</a>
+      <a href="education-career">Education &amp; Career</a>
+      <a href="culture">Culture</a>
+      <a href="history-heritage">History &amp; Heritage</a>
+      <a href="my-two-cents">My Two Cents</a>
+      <a href="search">Search</a>
+    </nav>
     <nav class="foot__links foot__links--social" aria-label="Listen and follow">
+      <a href="investigates.html">DBW Investigates</a>
+      <a href="georgia.html">What&rsquo;s Happening in Georgia</a>
       <a href="today-in-history.html">Today in Black Women&rsquo;s History</a>
       <a href="past-issues.html">Past issues</a>
       <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Past articles</a>
@@ -199,21 +229,23 @@ def build(src: pathlib.Path) -> None:
     head, body = text.split("\n\n", 1)
     meta = dict(line.split(": ", 1) for line in head.splitlines())
     name = src.name
-    canonical = SITE + "/" + ("" if name == "index.html" else name.replace(".html", ""))
+    canonical = meta.get("canonical") or SITE + "/" + ("" if name == "index.html" else name.replace(".html", ""))
     out = HEAD.format(
         title=html.escape(meta["title"], quote=True),
         description=html.escape(meta["description"], quote=True),
         canonical=canonical,
+        image=meta.get("image") or SITE + "/dbw-news-seal-512.png",
         site=SITE,
         robots=('\n<meta name="robots" content="{}">'.format(html.escape(meta["robots"], quote=True)) if meta.get("robots") else ""),
     )
     nav = meta.get("nav", name.replace(".html", ""))
     if nav != "hero":
-        links = "".join(
-            '<a href="{}"{}>{}</a>'.format(href, ' aria-current="page"' if key == nav else "", label)
-            for key, href, label in NAV
-        )
-        out += BAR.format(links=links)
+        def row(items):
+            return "".join(
+                '<a href="{}"{}>{}</a>'.format(href, ' aria-current="page"' if key == nav else "", label)
+                for key, href, label in items
+            )
+        out += BAR.format(links=row(NAV), news=row(NEWS_NAV))
     body = body.replace("<!--GIVE-BUTTONS-->", give_buttons())
     # The apps show in the gift box until Stripe is connected, then move down here.
     body = body.replace("<!--OTHER-WAYS-->", other_ways() if "give-soon" not in give_buttons() else "")
@@ -227,6 +259,12 @@ def build(src: pathlib.Path) -> None:
         out += '<script src="history.js"></script>\n'
     if 'id="desk"' in body:
         out += '<script src="desk.js"></script>\n'
+    if "data-newshome" in body:
+        out += '<script src="newslist.js"></script>\n'
+    if 'id="newsroom"' in body:
+        out += '<script src="vendor/mammoth-1.13.0.min.js"></script>\n<script src="newsroom.js"></script>\n'
+    if "data-vdirectory" in body:
+        out += '<script src="vtrack.js"></script>\n<script src="vdirectory.js"></script>\n'
     out += "</body>\n</html>\n"
     (ROOT / "public" / name).write_text(out, encoding="utf-8")
     print("built", name)

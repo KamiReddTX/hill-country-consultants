@@ -1,0 +1,36 @@
+title: Newsroom · DBW News
+description: Private: the DBW News publishing dashboard.
+nav: none
+robots: noindex, nofollow
+
+<main id="main" class="nr">
+  <div id="newsroom">
+    <section class="nr__gate" data-gate hidden>
+      <div class="formbox">
+        <h1>Newsroom</h1>
+        <form data-login novalidate>
+          <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" required></label>
+          <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+          <p class="err" data-err role="alert" hidden></p>
+          <button class="btn btn--block" type="submit">Sign in</button>
+        </form>
+        <form data-setup novalidate hidden>
+          <p>No one has an account yet. Create the first administrator. You need the desk passcode from the history desk.</p>
+          <label class="field"><span>Desk passcode</span><input type="password" name="passcode" required></label>
+          <label class="field"><span>Your name</span><input type="text" name="name" autocomplete="name" required></label>
+          <label class="field"><span>Your email</span><input type="email" name="email" autocomplete="username" required></label>
+          <label class="field"><span>Choose a password (12 or more characters)</span><input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+          <p class="err" data-err role="alert" hidden></p>
+          <button class="btn btn--block" type="submit">Create my administrator account</button>
+        </form>
+      </div>
+    </section>
+    <div class="nr__app" data-app hidden>
+      <header class="nr__top">
+        <nav class="nr__tabs" aria-label="Newsroom" data-tabs></nav>
+        <div class="nr__who"><span data-who></span> <button class="linkbtn" type="button" data-logout>Sign out</button></div>
+      </header>
+      <div class="nr__view" data-view tabindex="-1"></div>
+    </div>
+  </div>
+</main>
