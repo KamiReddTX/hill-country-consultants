@@ -284,8 +284,24 @@
       "the cover": "", "a woman in full": "", "her flowers": "", "talk back": "", "masthead & contributors": "",
       "opening pages": "", "closing pages": "", "cover & feature well": "", "living well": "health-wellness",
       "style & home": "culture", "work & wealth": "money-business", "culture & community": "culture",
+      // The original eight-department magazine's columns (Claude Design site map, 2026)
+      "who we are": "", "dear black woman": "my-two-cents", "dbw letters": "", "her flowers, her letters": "", "she showed up": "news",
+      "front and center": "news", "word traveled": "news", "the record": "news", "we are still asking": "the-long-look",
+      "somebody has to answer": "the-long-look", "say her name": "the-long-look", "look at us": "culture",
+      "love & everything after": "culture", "both ends": "culture", "where the money went": "money-business", "check the math": "money-business",
+      "the lemonade stand": "money-business", "the verdict": "culture", "a quick word": "culture", "how she works": "culture",
+      "who got paid": "money-business", "stories & poems": "culture", "the ground we stand on": "culture", "the schoolhouse": "education-career",
+      "something to hold on to": "culture", "wear it well / home training": "culture", "home training": "culture",
+      "what to do monday": "news", "at length": "my-two-cents", "tuned in": "culture", "side eye": "my-two-cents",
+      "written in the stars": "culture", "put it in writing": "education-career",
     };
-    var norm = function (v) { return String(v || "").trim().toLowerCase().replace(/\s+and\s+/g, " & ").replace(/\s+/g, " "); };
+    // The old department names, used when a column has no single section: a note that begins
+    // "The Long Look." puts a story from "The Cover" or "A Woman in Full" into The Long Look.
+    var DEPARTMENTS = {
+      "first words": "my-two-cents", "what's going on": "news", "the long look": "the-long-look", "the living": "culture",
+      "the money": "money-business", "the culture": "culture", "the regulars": "", "last pages": "", "what you can do": "",
+    };
+    var norm = function (v) { return String(v || "").trim().toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+and\s+/g, " & ").replace(/\s+/g, " ").trim(); };
     // Content types from free-text descriptions, by the strongest word.
     var TYPE_WORDS = [
       [/investigative editorial/, "Investigative Editorial"], [/investigat/, "Investigative Report"], [/special report/, "Special Report"],
@@ -305,8 +321,11 @@
     var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
     // Dates: 2027-02-14, 2/14/2027, February 14, 2027 (a day) or Feb 2027, February 2027, 2027-02 (a month).
     function readDate(v) {
-      var t = String(v || "").trim(), m;
+      var t = String(v || "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim(), m;
       if (!t || /^(tbd|tba|n\/?a|-)$/i.test(t)) return {};
+      // a window such as "Jan. 28\u201331, 2027" is planned for that month
+      if ((m = /^([a-z]{3})[a-z]*\.?\s+\d{1,2}\s*[\u2013\u2014-]\s*(?:[a-z]{3}[a-z]*\.?\s+)?\d{1,2},?\s+(\d{4})$/i.exec(t)) && MONTHS.indexOf(m[1].toLowerCase()) >= 0)
+        return { month: m[2] + "-" + ("0" + (MONTHS.indexOf(m[1].toLowerCase()) + 1)).slice(-2) };
       if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) return { day: m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2) };
       if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) return { day: m[3] + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2) };
       if ((m = /^([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/i.exec(t)) && MONTHS.indexOf(m[1].toLowerCase()) >= 0)
@@ -325,15 +344,20 @@
         .filter(function (line) { return !/^title\s*[|,;\t]/i.test(line); })
         .map(function (line) {
           var p = line.split(/\s*[|\t]\s*/);
-          var sec = String(p[1] || "").trim(), key = findSection(sec), feature = "";
-          var inBlueprint = Object.prototype.hasOwnProperty.call(BLUEPRINT, norm(sec));
-          if (!key && inBlueprint) { key = BLUEPRINT[norm(sec)]; feature = sec; }
-          var d = readDate(p[2]), author = String(p[4] || "").trim();
+          var sec = String(p[1] || "").trim(), notes = (p[5] || "").trim();
+          var key = findSection(sec.replace(/\s*\([^)]*\)\s*/g, " ").trim()), feature = "";
+          var inMap = Object.prototype.hasOwnProperty.call(BLUEPRINT, norm(sec)), isDept = Object.prototype.hasOwnProperty.call(DEPARTMENTS, norm(sec));
+          if (!key && inMap) key = BLUEPRINT[norm(sec)];
+          if (!key && isDept) key = DEPARTMENTS[norm(sec)];
+          if (sec && !findSection(sec) && !isDept) feature = sec.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+          if (!key) { var dm = /^([^.]+)\./.exec(notes); if (dm && DEPARTMENTS[norm(dm[1])]) key = DEPARTMENTS[norm(dm[1])]; }
+          var d = readDate(p[2]), author = String(p[4] || "").trim(), dateText = String(p[2] || "").trim();
+          if (d.bad || (d.month && /\d\s*[\u2013\u2014-]\s*\d|\(/.test(dateText))) notes = (notes ? notes + " " : "") + "[Date in the planning sheet: " + dateText + "]";
           return {
-            title: (p[0] || "").trim(), sectionText: sec, section: key, feature: feature, known: !sec || !!key || inBlueprint,
-            publishAt: d.day ? d.day + "T14:00:00Z" : "", planMonth: d.month || "", dateText: String(p[2] || "").trim(), dateBad: !!d.bad,
+            title: (p[0] || "").trim(), sectionText: sec, section: key, feature: feature, newName: !!(sec && !key && !inMap && !isDept),
+            publishAt: d.day ? d.day + "T14:00:00Z" : "", planMonth: d.month || "", dateText: dateText, dateKept: !!d.bad,
             contentType: findType(p[3]), typeText: String(p[3] || "").trim(),
-            author: /^(tbd|tba|n\/?a|-)$/i.test(author) ? "" : author, notes: (p[5] || "").trim(),
+            author: /^(tbd|tba|n\/?a|-)$/i.test(author) ? "" : author, notes: notes,
             topics: [topicKey(sec)].filter(Boolean),
           };
         });
@@ -383,20 +407,20 @@
     function check() {
       var rows = parse(area.value); out.textContent = "";
       if (!rows.length) return rows;
-      var bad = rows.filter(function (r) { return !r.title || !r.known || r.dateBad; });
+      var bad = rows.filter(function (r) { return !r.title; });
       var later = rows.filter(function (r) { return !r.section; }).length;
       out.appendChild(h("p", { class: "fine", text: rows.length + (rows.length === 1 ? " article found." : " articles found.") +
-        (bad.length ? " Fix the lines marked in red before adding." : " Ready to add.") +
+        (bad.length ? " Add a title to the lines marked in red." : " Ready to add.") +
         (later ? " " + later + " will be saved with the website section still to choose; pick one in each story before it moves past planning." : "") }));
       out.appendChild(h("ol", {}, rows.map(function (r) {
-        var problems = [];
-        if (!r.known) problems.push("section \u201c" + r.sectionText + "\u201d not recognized");
-        if (r.dateBad) problems.push("date \u201c" + r.dateText + "\u201d not recognized");
         var where = r.section ? SEC(r.section) : "section to choose";
         var when = r.publishAt ? r.dateText : r.planMonth ? MON[+r.planMonth.slice(5) - 1] + " " + r.planMonth.slice(0, 4) : "";
-        return h("li", { class: problems.length ? "nr__bad" : "" }, [
-          r.title + " \u2192 " + where + (r.feature ? " (" + r.feature + ")" : "") + (when ? " \u00b7 " + when : "") + (r.contentType ? " \u00b7 " + r.contentType : ""),
-          problems.length ? h("strong", { text: " (" + problems.join("; ") + ")" }) : null]);
+        var notes = [];
+        if (r.newName) notes.push("\u201c" + r.sectionText + "\u201d kept as its column");
+        if (r.dateKept) notes.push("date kept in the notes");
+        return h("li", { class: r.title ? "" : "nr__bad" }, [
+          (r.title || "(no title)") + " \u2192 " + where + (r.feature ? " (" + r.feature + ")" : "") + (when ? " \u00b7 " + when : "") + (r.contentType ? " \u00b7 " + r.contentType : ""),
+          notes.length ? h("span", { class: "fine", text: " \u2014 " + notes.join("; ") }) : null]);
       })));
       return bad.length ? null : rows;
     }
