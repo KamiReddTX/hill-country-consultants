@@ -154,12 +154,6 @@
     view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Articles" }), h("span", { class: "nr__actions" }, [
       h("a", { class: "btn", href: "#edit", text: "New article" }),
       ["admin", "editor", "journalist"].indexOf(ME.role) >= 0 ? h("button", { class: "btn btn--ink", type: "button", text: "Add planned articles in bulk", onclick: function () { bulkPlan(view); } }) : null,
-      isEditor() ? h("button", { class: "btn btn--ink", type: "button", text: "Load the 14-story planning catalog", onclick: function () {
-        if (!confirm("Add the 14 working titles as private Planned records? Titles already in the newsroom are skipped. Nothing is published.")) return;
-        api("/api/articles", { action: "loadPlanning" }).then(function (d) {
-          toast("Added " + d.added.length + ", skipped " + d.skipped.length + " already here."); viewArticles.load();
-        }).catch(function (e) { toast(e.message, true); });
-      } }) : null,
     ])]));
     view.appendChild(filters); view.appendChild(table);
     var items = [];
