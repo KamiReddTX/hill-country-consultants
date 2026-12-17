@@ -371,7 +371,7 @@ export function search(articles, q, f = {}, now = Date.now()) {
   const scored = list.map((a) => {
     const head = (a.title + " " + (a.subtitle || "")).toLowerCase();
     const meta = [a.author, a.contributors, (a.topics || []).join(" "), (a.places || []).join(" "), (a.tags || []).join(" "), SECTION[a.section]?.name].join(" ").toLowerCase();
-    const body = (a.text || "").toLowerCase();
+    const body = ((a.text || "") + " " + (a.components || []).map((c) => (c.title || "") + " " + textOf(c.html)).join(" ")).toLowerCase();
     let score = 0;
     for (const w of words) {
       if (head.includes(w)) score += 10; else if (meta.includes(w)) score += 5; else if (body.includes(w)) score += 1; else return null;

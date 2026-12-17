@@ -7,12 +7,12 @@ export async function renderPage(req, o) {
   const shell = await fetch(new URL("/page-template.html", req.url));
   if (!shell.ok) return new Response("This page could not load. Please try again shortly.", { status: 503 });
   let page = await shell.text();
-  // The shell's links are written for the top folder; these pages can sit deeper.
-  page = page.replace(/(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)/gi, '$1="/');
   const image = o.image ? (o.image.startsWith("/") ? SITE + o.image : o.image) : SITE + "/dbw-news-seal-512.png";
   page = page.replaceAll("%%TITLE%%", esc(o.title)).replaceAll("%%DESCRIPTION%%", esc(o.description || ""))
     .replaceAll("%%CANONICAL%%", esc(o.canonical || SITE + "/")).replaceAll("%%IMAGE%%", esc(image))
-    .replaceAll("%%ROBOTS%%", o.robots || "index, follow")
+    .replaceAll("%%ROBOTS%%", o.robots || "index, follow");
+  // The shell's links are written for the top folder; these pages can sit deeper.
+  page = page.replace(/(href|src)="(?![a-z][a-z0-9+.-]*:|\/|#)/gi, '$1="/')
     .replace("</head>", (o.head || "") + "</head>")
     .replace("<!--MAIN-->", o.main)
     .replace("</body>", (o.scripts || []).map((s) => '<script src="' + s + '"></script>').join("") + "</body>");
