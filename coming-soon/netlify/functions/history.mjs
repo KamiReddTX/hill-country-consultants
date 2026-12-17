@@ -1,14 +1,16 @@
 // /api/history
 //   GET                    the entries readers may see, newest first
-//   POST (form, passcode)  action=save | remove | list (the desk's view, scheduled days included)
-import { getStore } from "@netlify/blobs";
+//   POST (form)            action=save | remove | list (the desk's view, scheduled days included)
+//                          Allowed with the desk passcode, or a newsroom login (editor or administrator).
+import { store as storeFor, staff, CAN } from "../lib/core.mjs";
 import { publicEntries, allEntries, saveEntry, removeEntry, passcodeOk } from "../lib/history.mjs";
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...extra } });
 
-export default async (req) => {
-  const store = getStore({ name: "history", consistency: "strong" });
+export default async (req, context) => {
+  // On the live site this is the "history" store; previews get their own copy.
+  const store = storeFor("history", context);
 
   if (req.method === "GET") {
     return json({ entries: await publicEntries(store) }, 200, { "cache-control": "public, max-age=60" });
@@ -17,7 +19,9 @@ export default async (req) => {
 
   let form;
   try { form = await req.formData(); } catch { return json({ error: "That did not arrive. Try again." }, 400); }
-  if (!passcodeOk(form.get("passcode"), Netlify.env.get("HISTORY_DESK_PASSCODE"))) {
+  const me = await staff(req, storeFor("newsroom", context));
+  if (me && !CAN.manageSite(me)) return json({ error: "Only editors and administrators post Today in Black Women\u2019s History." }, 403);
+  if (!me && !passcodeOk(form.get("passcode"), Netlify.env.get("HISTORY_DESK_PASSCODE"))) {
     return json({ error: "That passcode is not right." }, 401);
   }
   const action = form.get("action");

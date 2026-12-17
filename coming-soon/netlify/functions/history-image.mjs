@@ -1,12 +1,12 @@
 // /api/history-image/2026-12-06   the graphic uploaded at the desk for that day
-import { getStore } from "@netlify/blobs";
+import { store as storeFor } from "../lib/core.mjs";
 import { isDate, today } from "../lib/history.mjs";
 
 export default async (req, context) => {
   const date = context.params.date;
   // A day loaded ahead of time stays private until it arrives.
   if (!isDate(date) || date > today()) return new Response("Not found", { status: 404 });
-  const store = getStore({ name: "history", consistency: "strong" });
+  const store = storeFor("history", context);
   const found = await store.getWithMetadata("images/" + date, { type: "arrayBuffer" });
   if (!found) return new Response("Not found", { status: 404 });
   return new Response(found.data, {

@@ -101,7 +101,7 @@
   });
 
   var TABS = [
-    ["articles", "Articles"], ["edit", "Write"], ["series", "Series"], ["home", "Home page", true], ["topics", "Topics", true],
+    ["articles", "Articles"], ["edit", "Write"], ["series", "Series"], ["history", "Today in History", true], ["home", "Home page", true], ["topics", "Topics", true],
     ["volunteer", "Volunteer", true], ["staff", "Staff", "admin"], ["account", "My account"],
   ];
   function start(d) {
@@ -133,7 +133,7 @@
     route.last = location.hash || "#articles";
     $$("[data-tab]").forEach(function (a) { a.toggleAttribute("aria-current", a.getAttribute("data-tab") === parts[0]); });
     var view = $("[data-view]"); view.textContent = "";
-    var fn = { articles: viewArticles, edit: viewEditor, series: viewSeries, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewArticles;
+    var fn = { articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewArticles;
     fn(view, parts[1]);
   }
 
@@ -658,6 +658,70 @@
       });
       formBox.appendChild(f);
     }
+  }
+
+  /* ---------- Today in Black Women's History ---------- */
+  function historyPost(fields) {
+    var fd = new FormData();
+    Object.keys(fields).forEach(function (k) { if (fields[k] != null) fd.append(k, fields[k]); });
+    return fetch("/api/history", { method: "POST", headers: { "x-dbw": "1" }, body: fd, credentials: "same-origin" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || "That did not go through."); return d; }); });
+  }
+  function todayET() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  function viewHistory(view) {
+    view.appendChild(h("h1", { text: "Today in Black Women\u2019s History" }));
+    view.appendChild(h("p", { class: "note", text: "Each day's graphic and paragraph. The newest day up to today shows on the home page, and every day stays on the Today in History page. To load a week at once, add each day with its own date: days dated ahead stay hidden until their morning (Atlanta time)." }));
+    var formBox = h("div"), list = h("ul", { class: "desk__list" });
+    var keepPhoto = false;
+    var f = h("form", { class: "formbox nr__editor" }, [
+      h("h2", { "data-hhead": "", text: "Add a day" }),
+      h("div", { class: "row2" }, [field("Date", h("input", { type: "date", name: "date", value: todayET() })), field("Her name", h("input", { name: "name", maxlength: 120 }))]),
+      field("The graphic", h("input", { type: "file", name: "image", accept: "image/jpeg,image/png,image/webp" }), "JPG, PNG or WebP. Large images are resized for the web."),
+      h("p", { class: "fine", "data-keep": "", hidden: true, text: "Changing an existing day: leave the graphic empty to keep the one already up." }),
+      field("The paragraph under it", h("textarea", { name: "text", rows: 8, maxlength: 3000, placeholder: "Leave a blank line between paragraphs." })),
+      field("Describe the graphic for blind readers (optional)", h("input", { name: "alt", maxlength: 400 })),
+      h("div", { class: "nr__actions" }, [h("button", { type: "submit", class: "btn", text: "Put it up" }), h("button", { type: "button", class: "btn btn--ink", text: "Start a new day", onclick: reset })]),
+    ]);
+    function reset() { f.reset(); f.date.value = todayET(); keepPhoto = false; $("[data-keep]", f).hidden = true; $("[data-hhead]", f).textContent = "Add a day"; }
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var file = f.image.files[0];
+      if (!f.date.value || !f.name.value.trim() || !f.text.value.trim()) return toast("Add the date, her name and the paragraph.", true);
+      if (!file && !keepPhoto) return toast("Add the graphic for this day.", true);
+      shrink(file, 1800).then(function (img) {
+        return historyPost({ action: "save", date: f.date.value, name: f.name.value, text: f.text.value, alt: f.alt.value, image: img || null });
+      }).then(function (d) {
+        var d0 = d.entry.date, t = todayET();
+        toast(d0 > t ? "Scheduled for " + d0 + "." : d0 === t ? "It's up on the home page." : "Saved on the Today in History page.");
+        reset(); load();
+      }).catch(function (x) { toast(x.message, true); });
+    });
+    function load() {
+      historyPost({ action: "list" }).then(function (d) {
+        list.textContent = "";
+        var t = todayET();
+        (d.entries || []).forEach(function (en) {
+          list.appendChild(h("li", {}, [
+            h("strong", { text: en.date + (en.date > t ? " \u00b7 Scheduled" : en.date === t ? " \u00b7 Today" : "") }), h("span", { text: en.name }),
+            en.date <= t ? h("a", { class: "desk__btn", href: "/today-in-history.html#d-" + en.date, target: "_blank", rel: "noopener", text: "View" }) : null,
+            h("button", { type: "button", class: "desk__btn", text: "Change", onclick: function () {
+              f.date.value = en.date; f.name.value = en.name; f.text.value = en.text; f.alt.value = en.alt || "";
+              keepPhoto = true; $("[data-keep]", f).hidden = false; $("[data-hhead]", f).textContent = "Changing " + en.date; f.scrollIntoView({ behavior: "smooth" });
+            } }),
+            h("button", { type: "button", class: "desk__btn desk__btn--red", text: "Take down", onclick: function () {
+              if (!confirm("Take down " + en.date + " (" + en.name + ")? It comes off the site.")) return;
+              historyPost({ action: "remove", date: en.date }).then(load).catch(function (x) { toast(x.message, true); });
+            } }),
+          ]));
+        });
+        if (!list.children.length) list.appendChild(h("li", { text: "No days yet." }));
+      }).catch(function (x) { list.textContent = x.message; });
+    }
+    formBox.appendChild(f);
+    view.appendChild(formBox);
+    view.appendChild(h("h2", { text: "Every day" }));
+    view.appendChild(list);
+    load();
   }
 
   /* ---------- the home page ---------- */
