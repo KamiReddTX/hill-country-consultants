@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="dbw-news-seal-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Archivo:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Poppins:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
@@ -27,10 +27,10 @@
     <a class="bar__brand" href="index.html"><img src="dbw-news-seal-64.png" alt="" width="36" height="36">DBW News</a>
     <details class="menu">
       <summary class="menu__btn"><span class="menu__icon" aria-hidden="true"></span>Menu</summary>
-      <nav class="menu__list" aria-label="Site menu"><a href="index.html" aria-current="page">Home</a><a href="investigates.html">DBW Investigates</a><a href="georgia.html">What&rsquo;s Happening in Georgia</a><a href="today-in-history.html">Today in History</a><a href="past-issues.html">Past Issues</a><a href="her-flowers.html">Her Flowers</a><a href="she-showed-up.html">She Showed Up</a><a href="be-featured.html">Be Featured</a><a href="letters.html">DBW Letters</a><a href="write-for-us.html">Write for Us</a><a href="volunteer.html">Volunteer</a><a href="advertise.html">Advertise</a><a href="donate.html">Donate</a></nav>
+      <nav class="menu__list" aria-label="Site menu"><span class="menu__group">The news</span><a href="news">News</a><a href="the-long-look">The Long Look</a><a href="leadership">Leadership &amp; Influence</a><a href="money-business">Money &amp; Business</a><a href="health-wellness">Health &amp; Wellness</a><a href="education-career">Education &amp; Career</a><a href="culture">Culture</a><a href="history-heritage">History &amp; Heritage</a><a href="my-two-cents">My Two Cents</a><span class="menu__group">DBW News</span><a href="index.html" aria-current="page">Home</a><a href="search">Search</a><a href="today-in-history.html">Today in Black Women&rsquo;s History</a><a href="past-issues.html">Past Issues</a><a href="her-flowers.html">Her Flowers</a><a href="she-showed-up.html">She Showed Up</a><a href="be-featured.html">Be Featured</a><a href="letters.html">DBW Letters</a><a href="write-for-us.html">Write for Us</a><a href="volunteer.html">Volunteer</a><a href="advertise.html">Advertise</a><a href="donate.html">Donate</a></nav>
     </details>
   </div>
-  <nav class="tabs" aria-label="Site"><a href="index.html" aria-current="page">Home</a><a href="investigates.html">DBW Investigates</a><a href="georgia.html">What&rsquo;s Happening in Georgia</a><a href="today-in-history.html">Today in History</a><a href="past-issues.html">Past Issues</a><a href="her-flowers.html">Her Flowers</a><a href="she-showed-up.html">She Showed Up</a><a href="be-featured.html">Be Featured</a><a href="letters.html">DBW Letters</a><a href="write-for-us.html">Write for Us</a><a href="volunteer.html">Volunteer</a><a href="advertise.html">Advertise</a><a href="donate.html">Donate</a></nav>
+  <nav class="tabs" aria-label="News sections"><a href="news">News</a><a href="the-long-look">The Long Look</a><a href="leadership">Leadership &amp; Influence</a><a href="money-business">Money &amp; Business</a><a href="health-wellness">Health &amp; Wellness</a><a href="education-career">Education &amp; Career</a><a href="culture">Culture</a><a href="history-heritage">History &amp; Heritage</a><a href="my-two-cents">My Two Cents</a></nav>
 </header>
 <header class="hero dark">
   <div class="hero__in">
@@ -83,6 +83,8 @@
     <div data-stories-list></div>
   </section>
 
+  <div class="newshome" data-newshome aria-label="From the newsroom"></div>
+
   <section class="sec" id="today-history" aria-labelledby="th-title" data-history="latest" hidden>
     <div class="sec__head">
       <h2 id="th-title">Today in Black Women&rsquo;s History</h2>
@@ -131,6 +133,18 @@
       <a href="advertise.html">Advertise</a>
       <a href="donate.html">Donate</a>
     </nav>
+    <nav class="foot__links" aria-label="The news">
+      <a href="news">News</a>
+      <a href="the-long-look">The Long Look</a>
+      <a href="leadership">Leadership &amp; Influence</a>
+      <a href="money-business">Money &amp; Business</a>
+      <a href="health-wellness">Health &amp; Wellness</a>
+      <a href="education-career">Education &amp; Career</a>
+      <a href="culture">Culture</a>
+      <a href="history-heritage">History &amp; Heritage</a>
+      <a href="my-two-cents">My Two Cents</a>
+      <a href="search">Search</a>
+    </nav>
     <nav class="foot__links foot__links--social" aria-label="Listen and follow">
       <a href="investigates.html">DBW Investigates</a>
       <a href="georgia.html">What&rsquo;s Happening in Georgia</a>
@@ -150,6 +164,6 @@
 </footer>
 <script src="form.js"></script>
 <script src="history.js"></script>
-<script src="stories.js"></script>
+<script src="newslist.js"></script>
 </body>
 </html>
