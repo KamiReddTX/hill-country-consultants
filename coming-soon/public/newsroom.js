@@ -183,56 +183,80 @@
     filters.addEventListener("input", draw); filters.addEventListener("submit", function (e) { e.preventDefault(); });
     viewArticles.load();
   }
-  /* Read the first sheet of an Excel .xlsx file in the browser. An .xlsx is a zip of XML files;
-     nothing leaves the device and no outside library is used. */
+  /* Read an Excel .xlsx file in the browser. An .xlsx is a zip of XML files; nothing leaves the
+     device and no outside library is used. Works with files saved by Excel (desktop, phone, web),
+     Google Sheets, Numbers and others: tags may carry prefixes (x:row), sheets may have any name,
+     and the first sheet with anything on it is used. Resolves to { rows, sheet, sheets }. */
   function readXlsx(file) {
     return file.arrayBuffer().then(function (buf) {
       var dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+      if (buf.byteLength < 22 || dv.getUint32(0, true) !== 0x04034b50) throw new Error("This file is not an .xlsx workbook. If it opens in Excel, use Save As \u2192 Excel Workbook (.xlsx).");
       var eocd = -1;
       for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-      if (eocd < 0) throw new Error("not a zip");
+      if (eocd < 0) throw new Error("The file looks damaged. Save it again as .xlsx and retry.");
       var count = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true), files = {};
       for (var n = 0; n < count; n++) {
-        if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("bad zip");
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
         var method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nameLen = dv.getUint16(p + 28, true),
           extraLen = dv.getUint16(p + 30, true), commentLen = dv.getUint16(p + 32, true), local = dv.getUint32(p + 42, true);
-        var name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen));
-        files[name] = { method: method, size: size, local: local };
+        var name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen)).replace(/^\/+/, "");
+        files[name.toLowerCase()] = { method: method, size: size, local: local };
         p += 46 + nameLen + extraLen + commentLen;
       }
+      if (dv.getUint16(eocd + 8, true) === 0xffff || (files["encryptioninfo"] || files["encryptedpackage"])) throw new Error("This workbook is password-protected or too large to read here. Remove the password, or save the sheet as CSV.");
       function read(name) {
-        var e = files[name]; if (!e) return Promise.resolve("");
+        var e = files[String(name).replace(/^\/+/, "").toLowerCase()]; if (!e) return Promise.resolve("");
         var start = e.local + 30 + dv.getUint16(e.local + 26, true) + dv.getUint16(e.local + 28, true);
         var data = u8.subarray(start, start + e.size);
         if (e.method === 0) return Promise.resolve(dec.decode(data));
-        var ds = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-        return new Response(ds).text();
+        if (e.method !== 8 || !window.DecompressionStream) return Promise.reject(new Error("This browser can't open Excel files. Update it, or save the sheet as CSV."));
+        return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
       }
-      var sheet = files["xl/worksheets/sheet1.xml"] ? "xl/worksheets/sheet1.xml" : Object.keys(files).filter(function (k) { return /^xl\/worksheets\/[^/]+\.xml$/.test(k); }).sort()[0];
-      if (!sheet) throw new Error("no sheet");
-      return Promise.all([read("xl/sharedStrings.xml"), read(sheet)]).then(function (r) {
-        var xml = function (t) { return new DOMParser().parseFromString(t || "<x/>", "application/xml"); };
-        var shared = Array.prototype.map.call(xml(r[0]).getElementsByTagName("si"), function (si) {
-          return Array.prototype.map.call(si.getElementsByTagName("t"), function (t) { return t.textContent; }).join("");
+      var xml = function (t) { return new DOMParser().parseFromString(t || "<x/>", "application/xml"); };
+      var tags = function (node, name) { return Array.prototype.slice.call(node.getElementsByTagNameNS("*", name)); };
+      var textOf = function (node) { return tags(node, "t").map(function (t) { return t.textContent; }).join(""); };
+      // The sheets in the order Excel shows their tabs.
+      return Promise.all([read("xl/workbook.xml"), read("xl/_rels/workbook.xml.rels"), read("xl/sharedStrings.xml")]).then(function (base) {
+        var rels = {};
+        tags(xml(base[1]), "Relationship").forEach(function (r) {
+          var t = r.getAttribute("Target") || "";
+          rels[r.getAttribute("Id")] = t.charAt(0) === "/" ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
         });
-        var col = function (ref) { var m = /^([A-Z]+)/.exec(ref || ""), c = 0; if (!m) return -1; for (var k = 0; k < m[1].length; k++) c = c * 26 + m[1].charCodeAt(k) - 64; return c - 1; };
-        var rows = [];
-        Array.prototype.forEach.call(xml(r[1]).getElementsByTagName("row"), function (row) {
-          var out = [];
-          Array.prototype.forEach.call(row.getElementsByTagName("c"), function (c, idx) {
-            var at = col(c.getAttribute("r")); if (at < 0) at = idx;
-            var type = c.getAttribute("t"), v = c.getElementsByTagName("v")[0], val = "";
-            if (type === "s") val = shared[+(v ? v.textContent : -1)] || "";
-            else if (type === "inlineStr") val = Array.prototype.map.call(c.getElementsByTagName("t"), function (t) { return t.textContent; }).join("");
-            else val = v ? v.textContent : "";
-            // Excel stores dates as day numbers; turn the Date column (third) into YYYY-MM-DD.
-            if (at === 2 && /^\d{5}(\.\d+)?$/.test(val) && +val > 20000 && +val < 80000) val = new Date(Date.UTC(1899, 11, 30) + Math.floor(+val) * 86400000).toISOString().slice(0, 10);
-            out[at] = val;
+        var sheets = tags(xml(base[0]), "sheet").map(function (sh) {
+          var id = sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || sh.getAttribute("r:id");
+          return { name: sh.getAttribute("name") || "Sheet", path: rels[id] };
+        }).filter(function (sh) { return sh.path; });
+        if (!sheets.length) sheets = Object.keys(files).filter(function (k) { return /^xl\/worksheets\/[^/]+\.xml$/.test(k); }).sort().map(function (k, i) { return { name: "Sheet " + (i + 1), path: k }; });
+        var shared = tags(xml(base[2]), "si").map(textOf);
+        var col = function (ref) { var m = /^([A-Z]+)/i.exec(ref || ""), c = 0; if (!m) return -1; var L = m[1].toUpperCase(); for (var k = 0; k < L.length; k++) c = c * 26 + L.charCodeAt(k) - 64; return c - 1; };
+        function parseSheet(text) {
+          var rows = [];
+          tags(xml(text), "row").forEach(function (row) {
+            var out = [];
+            tags(row, "c").forEach(function (c, idx) {
+              var at = col(c.getAttribute("r")); if (at < 0) at = idx;
+              var type = c.getAttribute("t"), v = tags(c, "v")[0], val = "";
+              if (type === "s") val = shared[+(v ? v.textContent : -1)] || "";
+              else if (type === "inlineStr") val = textOf(c);
+              else val = v ? v.textContent : "";
+              // Excel stores dates as day numbers; turn the Date column (third) into YYYY-MM-DD.
+              if (at === 2 && /^\d{5}(\.\d+)?$/.test(val) && +val > 20000 && +val < 80000) val = new Date(Date.UTC(1899, 11, 30) + Math.floor(+val) * 86400000).toISOString().slice(0, 10);
+              out[at] = val;
+            });
+            for (var k = 0; k < out.length; k++) if (out[k] == null) out[k] = "";
+            if (out.some(function (x) { return String(x).trim(); })) rows.push(out);
           });
-          for (var k = 0; k < out.length; k++) if (out[k] == null) out[k] = "";
-          if (out.some(function (x) { return String(x).trim(); })) rows.push(out);
-        });
-        return rows;
+          return rows;
+        }
+        // Use the first tab that has something on it.
+        var tryAt = function (i) {
+          if (i >= sheets.length) return { rows: [], sheet: "", sheets: sheets.map(function (s) { return s.name; }) };
+          return read(sheets[i].path).then(function (t) {
+            var rows = parseSheet(t);
+            return rows.length ? { rows: rows, sheet: sheets[i].name, sheets: sheets.map(function (s) { return s.name; }) } : tryAt(i + 1);
+          });
+        };
+        return tryAt(0);
       });
     });
   }
@@ -276,10 +300,20 @@
       var f = fileIn.files[0]; if (!f) return;
       if (/\.xls$/i.test(f.name)) return toast("That is an older Excel file (.xls). In Excel, choose Save As and pick Excel Workbook (.xlsx), then upload that.", true);
       if (/\.xlsx$/i.test(f.name)) {
-        return readXlsx(f).then(function (rows) {
-          area.value = rows.map(function (r) { return r.map(function (x) { return String(x).trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n");
-          check();
-        }).catch(function () { toast("That Excel file could not be read. Try saving it again as .xlsx, or as CSV.", true); });
+        out.textContent = ""; out.appendChild(h("p", { class: "fine", text: "Reading " + f.name + "\u2026" }));
+        return readXlsx(f).then(function (res) {
+          out.textContent = "";
+          if (!res.rows.length) {
+            out.appendChild(h("p", { class: "nr__bad", text: "No rows were found in " + f.name + (res.sheets.length ? " (tabs: " + res.sheets.join(", ") + ")" : "") + ". Check that the titles are typed into the cells, starting in column A." }));
+            return;
+          }
+          area.value = res.rows.map(function (r) { return r.map(function (x) { return String(x).trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n");
+          var rows = check();
+          out.insertBefore(h("p", { class: "fine", text: "Read " + res.rows.length + (res.rows.length === 1 ? " row" : " rows") + " from the \u201c" + res.sheet + "\u201d tab of " + f.name + ". Review them below, then tap Add them as Planned." }), out.firstChild);
+        }).catch(function (e) {
+          out.textContent = "";
+          out.appendChild(h("p", { class: "nr__bad", text: "That Excel file could not be read: " + e.message }));
+        });
       }
       f.text().then(function (t) {
         area.value = /\.csv$/i.test(f.name) || f.type === "text/csv" ? csvRows(t).map(function (r) { return r.map(function (x) { return x.trim().replace(/\|/g, "/"); }).join(" | "); }).join("\n") : t;
@@ -291,7 +325,7 @@
       var rows = parse(area.value); out.textContent = "";
       if (!rows.length) return rows;
       var bad = rows.filter(function (r) { return !r.section || (r.dateText && !r.publishAt) || (r.typeText && !r.contentType); });
-      out.appendChild(h("p", { class: "fine", text: rows.length + " articles found." + (bad.length ? " Fix the lines marked below before adding." : " Ready to add.") }));
+      out.appendChild(h("p", { class: "fine", text: rows.length + (rows.length === 1 ? " article found." : " articles found.") + (bad.length ? " Fix the lines marked below before adding." : " Ready to add.") }));
       out.appendChild(h("ol", {}, rows.map(function (r) {
         var problems = [];
         if (!r.section) problems.push("section \u201c" + r.sectionText + "\u201d not recognized");
