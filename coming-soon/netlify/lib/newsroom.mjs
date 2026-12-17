@@ -144,7 +144,7 @@ export function card(a, words = 35) {
     preview: a.preview || excerpt(a.text || "", words), section: a.section, sectionName: SECTION[a.section]?.name || "",
     secondary: a.secondary || [], contentType: a.contentType || "", opinion: OPINION_TYPES.includes(a.contentType),
     author: a.author || "", publishAt: a.publishAt, updatedAt: a.updatedAt, minutes: a.minutes || 1,
-    image: a.image?.url ? { url: a.image.url, alt: a.image.alt || "" } : null,
+    image: a.image?.url ? { url: a.image.url, alt: a.image.alt || "" } : null, feature: a.feature || "", planMonth: a.planMonth || "",
     topics: a.topics || [], places: a.places || [], series: a.seriesId || "", featured: !!a.featured, breaking: !!a.breaking,
   };
 }
@@ -166,10 +166,11 @@ export async function saveArticle(st, user, input) {
   const title = clean(input.title, 300);
   if (!title) return { error: "Add the article title." };
   const section = clean(input.section, 40);
-  if (!SECTION[section]) return { error: "Choose the primary section." };
-
   let status = clean(input.status, 30) || "draft";
   if (!STATUS_NAME[status]) return { error: "Choose a status." };
+  // A story still being planned may not have a section yet; it needs one before it moves on.
+  if (section && !SECTION[section]) return { error: "Choose the primary section." };
+  if (!section && !["planned", "in-research"].includes(status)) return { error: "Choose the primary section before moving this story past planning." };
   const allowed = STATUS_BY_ROLE[user.role];
   if (allowed && !allowed.includes(status) && status !== existing?.status)
     return { error: "Your role can't set an article to \u201c" + STATUS_NAME[status] + "\u201d. An editor approves and publishes." };
@@ -236,6 +237,8 @@ export async function saveArticle(st, user, input) {
       .map((c) => ({ date: clean(c.date, 40), kind: c.kind === "update" ? "update" : "correction", text: clean(c.text, 2000) })).filter((c) => c.text),
     seoTitle: clean(input.seoTitle, 200), metaDescription: clean(input.metaDescription, 400), socialDescription: clean(input.socialDescription, 400),
     notes: clean(input.notes, 5000), // private newsroom notes: never shown on the site
+    feature: clean(input.feature, 120), // the magazine feature or column, e.g. "Her Body"
+    planMonth: /^\d{4}-(0[1-9]|1[0-2])$/.test(input.planMonth || "") ? input.planMonth : "",
     updatedAt: nowISO(), updatedBy: user.id, updatedByName: user.name,
     createdAt: existing?.createdAt || nowISO(), createdBy: existing?.createdBy || user.id,
   };
@@ -400,6 +403,7 @@ export function articleHTML(a, extras = {}) {
   out.push('<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/' + s.page + '">' + esc(s.name) + "</a></nav>");
   out.push('<header class="story__head">');
   out.push('<div class="story__labels"><a class="label story__section" href="/' + s.page + '">' + esc(s.name) + "</a>" +
+    (a.feature ? '<span class="story__type">' + esc(a.feature) + "</span>" : "") +
     (a.contentType ? '<span class="story__type' + (opinion ? " story__type--opinion" : "") + '">' + esc(a.contentType) + "</span>" : "") +
     (a.breaking ? '<span class="story__breaking">Breaking</span>' : "") + "</div>");
   out.push("<h1>" + esc(a.title) + "</h1>");

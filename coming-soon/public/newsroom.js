@@ -172,8 +172,8 @@
           return h("tr", {}, [
             h("td", {}, [h("a", { href: "#edit/" + a.id, text: a.title }), a.featured ? h("span", { class: "nr__pill", text: "Featured" }) : null]),
             h("td", {}, [h("span", { class: "nr__status nr__status--" + a.status, text: STAT(a.status) })]),
-            h("td", { text: a.sectionName }), h("td", { text: a.author || "" }),
-            h("td", { text: a.publishAt ? fmt(a.publishAt) : "" }), h("td", { text: String(a.words || 0) }),
+            h("td", { text: (a.sectionName || "To choose") + (a.feature ? " \u00b7 " + a.feature : "") }), h("td", { text: a.author || "" }),
+            h("td", { text: a.publishAt ? fmt(a.publishAt) : a.planMonth ? "Planned for " + new Date(a.planMonth + "-15").toLocaleString([], { month: "short", year: "numeric" }) : "" }), h("td", { text: String(a.words || 0) }),
             h("td", {}, [a.status === "published" || a.status === "scheduled" ? h("button", { type: "button", class: "linkbtn", text: "Copy link", onclick: function () { copyLink(a.url); } }) : null]),
           ]);
         })),
@@ -268,18 +268,77 @@
       var hit = SETUP.sections.filter(function (x) { return x.key === v || x.name.toLowerCase() === v || x.name.toLowerCase().replace(/&/g, "and") === v.replace(/&/g, "and"); })[0];
       return hit ? hit.key : "";
     };
-    var findType = function (v) { v = String(v || "").trim().toLowerCase(); return SETUP.contentTypes.filter(function (t) { return t.toLowerCase() === v; })[0] || ""; };
+    // The 2027 Editorial Blueprint's departments, magazine features and page groups, matched to the
+    // website's sections. The blueprint name is kept on the story as its magazine feature or column.
+    // "" means there is no single matching section: the story is saved with its section still to choose.
+    var BLUEPRINT = {
+      "leadership & influence": "leadership", "business & entrepreneurship": "money-business", "money & wealth": "money-business",
+      "education & career": "education-career", "health & wellness": "health-wellness", "beauty & fashion": "culture",
+      "relationships & family": "culture", "food & culinary culture": "culture", "home & living": "culture", "travel & leisure": "culture",
+      "arts & entertainment": "culture", "science & technology": "news", "spirituality & personal growth": "culture",
+      "history & heritage": "history-heritage", "sports": "culture", "justice & society": "the-long-look",
+      "my two cents": "my-two-cents", "the last word": "my-two-cents", "letter from the editor": "my-two-cents",
+      "she was here": "history-heritage", "come eat": "culture", "wear it well": "culture", "pack a bag": "culture",
+      "she owns it": "money-business", "the reading room": "culture", "the art of living": "culture",
+      "kitchen table money": "money-business", "her body": "health-wellness", "she plays": "culture", "across the water": "news",
+      "the cover": "", "a woman in full": "", "her flowers": "", "talk back": "", "masthead & contributors": "",
+      "opening pages": "", "closing pages": "", "cover & feature well": "", "living well": "health-wellness",
+      "style & home": "culture", "work & wealth": "money-business", "culture & community": "culture",
+    };
+    var norm = function (v) { return String(v || "").trim().toLowerCase().replace(/\s+and\s+/g, " & ").replace(/\s+/g, " "); };
+    // Content types from free-text descriptions, by the strongest word.
+    var TYPE_WORDS = [
+      [/investigative editorial/, "Investigative Editorial"], [/investigat/, "Investigative Report"], [/special report/, "Special Report"],
+      [/follow.?up/, "Follow-Up Report"], [/continuing/, "Continuing Coverage"], [/political commentary/, "Political Commentary"],
+      [/editorial/, "Editorial"], [/commentary/, "Commentary"], [/opinion/, "Opinion"], [/analysis/, "Analysis"],
+      [/interview/, "Interview"], [/histor/, "Historical Report"], [/educational|explainer|how.?to|guide/, "Educational Article"],
+      [/informational|informative|research|resource/, "Informative Article"], [/profile|feature|column|recognition/, "Feature"],
+      [/news/, "News Report"],
+    ];
+    var findType = function (v) {
+      var t = norm(v); if (!t) return "";
+      var exact = SETUP.contentTypes.filter(function (x) { return x.toLowerCase() === t; })[0];
+      if (exact) return exact;
+      for (var i = 0; i < TYPE_WORDS.length; i++) if (TYPE_WORDS[i][0].test(t)) return TYPE_WORDS[i][1];
+      return "";
+    };
+    var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    // Dates: 2027-02-14, 2/14/2027, February 14, 2027 (a day) or Feb 2027, February 2027, 2027-02 (a month).
+    function readDate(v) {
+      var t = String(v || "").trim(), m;
+      if (!t || /^(tbd|tba|n\/?a|-)$/i.test(t)) return {};
+      if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) return { day: m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2) };
+      if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) return { day: m[3] + "-" + ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2) };
+      if ((m = /^([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/i.exec(t)) && MONTHS.indexOf(m[1].toLowerCase()) >= 0)
+        return { day: m[3] + "-" + ("0" + (MONTHS.indexOf(m[1].toLowerCase()) + 1)).slice(-2) + "-" + ("0" + m[2]).slice(-2) };
+      if ((m = /^([a-z]{3})[a-z]*\.?\s+(\d{4})$/i.exec(t)) && MONTHS.indexOf(m[1].toLowerCase()) >= 0)
+        return { month: m[2] + "-" + ("0" + (MONTHS.indexOf(m[1].toLowerCase()) + 1)).slice(-2) };
+      if ((m = /^(\d{4})-(\d{1,2})$/.exec(t)) || (m = /^(\d{1,2})\/(\d{4})$/.exec(t))) {
+        var y = m[1].length === 4 ? m[1] : m[2], mo = m[1].length === 4 ? m[2] : m[1];
+        if (+mo >= 1 && +mo <= 12) return { month: y + "-" + ("0" + mo).slice(-2) };
+      }
+      return { bad: true };
+    }
+    var topicKey = function (name) { var n = norm(name); var t = SETUP.taxonomy.topics.filter(function (x) { return norm(x.name) === n; })[0]; return t ? t.key : ""; };
     function parse(text) {
       return text.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(Boolean)
         .filter(function (line) { return !/^title\s*[|,;\t]/i.test(line); })
         .map(function (line) {
           var p = line.split(/\s*[|\t]\s*/);
-          if (p.length === 1 && line.indexOf(",") > 0 && /,\s*\d{4}-\d{2}-\d{2}\s*($|,)/.test(line)) p = line.split(/\s*,\s*/);
-          var date = (p[2] || "").trim();
-          return { title: p[0], sectionText: p[1] || "", section: findSection(p[1]), publishAt: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date + "T14:00:00Z" : "", dateText: date,
-            contentType: findType(p[3]), typeText: p[3] || "", author: p[4] || "", notes: p[5] || "" };
+          var sec = String(p[1] || "").trim(), key = findSection(sec), feature = "";
+          var inBlueprint = Object.prototype.hasOwnProperty.call(BLUEPRINT, norm(sec));
+          if (!key && inBlueprint) { key = BLUEPRINT[norm(sec)]; feature = sec; }
+          var d = readDate(p[2]), author = String(p[4] || "").trim();
+          return {
+            title: (p[0] || "").trim(), sectionText: sec, section: key, feature: feature, known: !sec || !!key || inBlueprint,
+            publishAt: d.day ? d.day + "T14:00:00Z" : "", planMonth: d.month || "", dateText: String(p[2] || "").trim(), dateBad: !!d.bad,
+            contentType: findType(p[3]), typeText: String(p[3] || "").trim(),
+            author: /^(tbd|tba|n\/?a|-)$/i.test(author) ? "" : author, notes: (p[5] || "").trim(),
+            topics: [topicKey(sec)].filter(Boolean),
+          };
         });
     }
+    var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     var area = h("textarea", { rows: 12, placeholder: "One article per line:\nTitle | Section | Date | Content type | Author | Notes\n\nBlack Women and the Georgia Budget | News | 2027-01-12 | News Report | Kami Redd\nThe Price of Child Care | Money & Business | 2027-01-19" });
     var fileIn = h("input", { type: "file", accept: ".xlsx,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     // A spreadsheet's CSV: quoted cells may contain commas ("American Genocide, Part One").
@@ -324,14 +383,19 @@
     function check() {
       var rows = parse(area.value); out.textContent = "";
       if (!rows.length) return rows;
-      var bad = rows.filter(function (r) { return !r.section || (r.dateText && !r.publishAt) || (r.typeText && !r.contentType); });
-      out.appendChild(h("p", { class: "fine", text: rows.length + (rows.length === 1 ? " article found." : " articles found.") + (bad.length ? " Fix the lines marked below before adding." : " Ready to add.") }));
+      var bad = rows.filter(function (r) { return !r.title || !r.known || r.dateBad; });
+      var later = rows.filter(function (r) { return !r.section; }).length;
+      out.appendChild(h("p", { class: "fine", text: rows.length + (rows.length === 1 ? " article found." : " articles found.") +
+        (bad.length ? " Fix the lines marked in red before adding." : " Ready to add.") +
+        (later ? " " + later + " will be saved with the website section still to choose; pick one in each story before it moves past planning." : "") }));
       out.appendChild(h("ol", {}, rows.map(function (r) {
         var problems = [];
-        if (!r.section) problems.push("section \u201c" + r.sectionText + "\u201d not recognized");
-        if (r.dateText && !r.publishAt) problems.push("write the date as YYYY-MM-DD");
-        if (r.typeText && !r.contentType) problems.push("content type \u201c" + r.typeText + "\u201d not recognized");
-        return h("li", { class: problems.length ? "nr__bad" : "" }, [r.title + " \u2192 " + (r.section ? SEC(r.section) : "?") + (r.publishAt ? " \u00b7 " + r.dateText : "") + (r.contentType ? " \u00b7 " + r.contentType : ""),
+        if (!r.known) problems.push("section \u201c" + r.sectionText + "\u201d not recognized");
+        if (r.dateBad) problems.push("date \u201c" + r.dateText + "\u201d not recognized");
+        var where = r.section ? SEC(r.section) : "section to choose";
+        var when = r.publishAt ? r.dateText : r.planMonth ? MON[+r.planMonth.slice(5) - 1] + " " + r.planMonth.slice(0, 4) : "";
+        return h("li", { class: problems.length ? "nr__bad" : "" }, [
+          r.title + " \u2192 " + where + (r.feature ? " (" + r.feature + ")" : "") + (when ? " \u00b7 " + when : "") + (r.contentType ? " \u00b7 " + r.contentType : ""),
           problems.length ? h("strong", { text: " (" + problems.join("; ") + ")" }) : null]);
       })));
       return bad.length ? null : rows;
@@ -339,7 +403,7 @@
     area.addEventListener("input", check);
     var dlg = h("div", { class: "formbox nr__bulk" }, [
       h("h2", { text: "Add planned articles in bulk" }),
-      h("p", { class: "note", text: "For a month's slate. Each line becomes a private Planned article you fill in later; nothing is published. Separate the parts with | (or upload an Excel or CSV file with the columns in this order). Only the title and section are required. Titles already in the newsroom are skipped." }),
+      h("p", { class: "note", text: "For a month's slate. Each line becomes a private Planned article you fill in later; nothing is published. Separate the parts with | (or upload an Excel or CSV file with the columns in this order). Only the title is required. Section names from the 2027 Editorial Blueprint (Her Body, She Was Here, Kitchen Table Money…) are matched to the website's sections, and a month like “Feb 2027” works as the date. Titles already in the newsroom are skipped." }),
       h("p", { class: "fine", text: "Sections: " + SETUP.sections.map(function (x) { return x.name; }).join(", ") + ". Dates as YYYY-MM-DD." }),
       field("Paste the list", area), field("Or upload an Excel (.xlsx) or CSV file", fileIn, "The first sheet is read, with the columns in the order above. A header row is skipped."), out,
       h("div", { class: "nr__actions" }, [
@@ -660,13 +724,15 @@
       h("aside", { class: "nr__side" }, [
         group("Publishing", [
           field("Status", select("status", statuses, a.status)),
+          field("Planned for (month)", I("planMonth", a.planMonth, { type: "month" })),
           field("Publication date and time", I("publishAt", localDT(a.publishAt), { type: "datetime-local" }), "For Scheduled, the article goes up at this time (your time zone). Published with no time uses now."),
           isEditor() ? h("label", { class: "check" }, [h("input", { type: "checkbox", name: "featured", checked: a.featured }), h("span", { text: " Featured article" })]) : null,
           isEditor() ? h("label", { class: "check" }, [h("input", { type: "checkbox", name: "breaking", checked: a.breaking }), h("span", { text: " Breaking news" })]) : null,
           a.updatedAt ? h("p", { class: "fine", text: "Last saved " + fmt(a.updatedAt) + (a.updatedByName ? " by " + a.updatedByName : "") }) : null,
         ], true),
         group("Section and type", [
-          field("Primary section", select("section", [["", "Choose\u2026"]].concat(secOpts), a.section)),
+          field("Primary section", select("section", [["", "Choose\u2026"]].concat(secOpts), a.section), a.section ? null : "A planned story can wait; choose one before it moves past planning."),
+          field("Magazine feature or column (optional)", I("feature", a.feature, { placeholder: "e.g. Her Body, She Was Here, A Woman in Full" })),
           field("Also show in", secondary),
           field("Content type", select("contentType", [["", "Choose\u2026"]].concat(SETUP.contentTypes.map(function (t) { return [t, t]; })), a.contentType)),
         ], true),
@@ -712,7 +778,7 @@
       return {
         id: a.id, baseUpdatedAt: base, title: v("title"), subtitle: v("subtitle"), summary: v("summary"), preview: v("preview"), body: body.get(),
         author: v("author"), contributors: v("contributors"), authorBio: v("authorBio"), section: v("section"), secondary: checked(secondary),
-        contentType: v("contentType"), topics: checked(topics), places: checked(places),
+        contentType: v("contentType"), topics: checked(topics), places: checked(places), feature: v("feature"), planMonth: v("planMonth"),
         tags: v("tags").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"),
         related: v("related").split(",").map(function (s) { return s.trim(); }).filter(Boolean),

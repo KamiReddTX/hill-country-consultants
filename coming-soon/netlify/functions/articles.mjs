@@ -123,7 +123,8 @@ export default async (req, context) => {
         const title = clean(row.title, 300);
         if (!title) continue;
         if (have.has(title.toLowerCase())) { skipped.push(title + " (already in the newsroom)"); continue; }
-        const r = await saveArticle(st, me, { title, section: row.section, contentType: row.contentType, publishAt: row.publishAt || "",
+        const r = await saveArticle(st, me, { title, section: row.section || "", contentType: row.contentType, publishAt: row.publishAt || "",
+          planMonth: row.planMonth || "", feature: clean(row.feature, 120), topics: Array.isArray(row.topics) ? row.topics : [],
           author: clean(row.author, 200), notes: clean(row.notes, 2000), status: "planned", body: "" });
         if (r.error) skipped.push(title + " (" + r.error + ")"); else { added.push(title); have.add(title.toLowerCase()); }
       }
