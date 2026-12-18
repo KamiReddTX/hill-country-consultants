@@ -139,6 +139,7 @@
 
   var MONTHNAMES_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var monthName = function (m) { return m ? MONTHNAMES_FULL[+m.slice(5) - 1] + " " + m.slice(0, 4) : ""; };
+  var seriesName = function (id) { var x = id && SETUP.series.filter(function (s) { return s.id === id; })[0]; return x ? x.title : ""; };
   var issueLabel = function (m) {
     if (!m) return "";
     var i = (SETUP.issues || []).filter(function (x) { return x.month === m; })[0];
@@ -156,12 +157,13 @@
   /* ---------- the article list ---------- */
   function viewArticles(view) {
     var filters = h("form", { class: "filters nr__filters" }, [
-      field("Search", h("input", { type: "search", name: "q", placeholder: "Title or author" })),
+      field("Search", h("input", { type: "search", name: "q", placeholder: "Title, author or series" })),
       field("Status", select("status", [["", "Any status"]].concat(SETUP.statuses))),
       field("Section", select("section", [["", "Any section"]].concat(SETUP.sections.map(function (s) { return [s.key, s.name]; })))),
       field("Topic", select("topic", [["", "Any topic"]].concat(SETUP.taxonomy.topics.map(function (t) { return [t.key, t.name]; })))),
       field("Author", h("input", { type: "search", name: "author" })),
       field("Issue", select("issue", [["", "Any issue"]].concat(issueOptions("").slice(1)))),
+      SETUP.series.length ? field("Series", select("series", [["", "Any series"]].concat(SETUP.series.map(function (x) { return [x.id, x.title]; })))) : null,
       field("Published from", h("input", { type: "date", name: "from" })),
       h("label", { class: "check" }, [h("input", { type: "checkbox", name: "mineOnly" }), h("span", { text: " Assigned to me" })]),
     ]);
@@ -175,10 +177,10 @@
     function draw() {
       var f = {}; $$("input,select", filters).forEach(function (i) { f[i.name] = i.type === "checkbox" ? i.checked : i.value.toLowerCase(); });
       var rows = items.filter(function (a) {
-        return (!f.q || (a.title + " " + a.author).toLowerCase().indexOf(f.q) >= 0) && (!f.status || a.status === f.status) &&
+        return (!f.q || (a.title + " " + a.author + " " + seriesName(a.series) + " " + (a.series ? a.seriesPart || "" : "")).toLowerCase().indexOf(f.q) >= 0) && (!f.status || a.status === f.status) &&
           (!f.section || a.section === f.section || a.secondary.indexOf(f.section) >= 0) && (!f.topic || a.topics.indexOf(f.topic) >= 0) &&
           (!f.author || ((a.author || "") + " " + (a.assigned || []).join(" ")).toLowerCase().indexOf(f.author) >= 0) && (!f.from || (a.publishAt || "") >= f.from) &&
-          (!f.mineOnly || a.assignedToMe) && (!f.issue || a.planMonth === f.issue);
+          (!f.mineOnly || a.assignedToMe) && (!f.issue || a.planMonth === f.issue) && (!f.series || String(a.series).toLowerCase() === f.series);
       });
       table.textContent = "";
       if (!rows.length) { table.appendChild(h("p", { class: "note", text: items.length ? "Nothing matches those filters." : "No articles yet. Choose New article to write the first one." })); return; }
@@ -370,11 +372,12 @@
             contentType: findType(p[3]), typeText: String(p[3] || "").trim(),
             author: /^(tbd|tba|n\/?a|-)$/i.test(author) ? "" : author, notes: notes,
             topics: [topicKey(sec)].filter(Boolean),
+            series: String(p[6] || "").trim(), seriesPart: String(p[7] || "").trim(),
           };
         });
     }
     var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    var area = h("textarea", { rows: 12, placeholder: "One article per line:\nTitle | Section | Date | Content type | Author | Notes\n\nBlack Women and the Georgia Budget | News | 2027-01-12 | News Report | Kami Redd\nThe Price of Child Care | Money & Business | 2027-01-19" });
+    var area = h("textarea", { rows: 12, placeholder: "One article per line:\nTitle | Section | Date | Content type | Author | Notes | Series | Part\n\nBlack Women and the Georgia Budget | News | 2027-01-12 | News Report | Kami Redd\nThe Price of Child Care | Money & Business | 2027-01-19" });
     var fileIn = h("input", { type: "file", accept: ".xlsx,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     // A spreadsheet's CSV: quoted cells may contain commas ("American Genocide, Part One").
     function csvRows(t) {
@@ -408,7 +411,8 @@
         dept: find(/^department$/), date: find(/^(date|date on source|publish date|publication date|run date|target date|planned for)$/),
         type: find(/^(content type|story type|type)$/), author: find(/^(author|writer|byline)$/),
         notes: head.map(function (x, k) { return /notes/.test(x) ? k : -1; }).filter(function (k) { return k >= 0; }),
-        status: find(/status/),
+        status: find(/status/), series: find(/^(series|investigative series|investigation|series name)$/),
+        part: find(/^(part|series part|installment|instalment)$/),
       };
       var month = ""; rows.slice(0, hi).forEach(function (r) { r.forEach(function (c) { var m = MONTHNAMES.exec(String(c)); if (m && !month) month = m[1] + " " + m[2]; }); });
       var cell = function (r, k) { return k >= 0 && r[k] != null ? String(r[k]).trim() : ""; };
@@ -422,7 +426,7 @@
         if (dept && notes.toLowerCase().indexOf(dept.toLowerCase() + ".") !== 0) notes = dept + ". " + notes;
         var section = cell(r, C.slot) || cell(r, C.section) || cell(r, C.source);
         titles.forEach(function (t) {
-          lines.push([t, section, cell(r, C.date) || month, cell(r, C.type), cell(r, C.author), notes.trim()]
+          lines.push([t, section, cell(r, C.date) || month, cell(r, C.type), cell(r, C.author), notes.trim(), cell(r, C.series), cell(r, C.part)]
             .map(function (x) { return String(x).replace(/\|/g, "/").replace(/\s*\n\s*/g, " "); }).join(" | "));
         });
       });
@@ -487,7 +491,8 @@
         if (r.newName) notes.push("\u201c" + r.sectionText + "\u201d kept as its column");
         if (r.dateKept) notes.push("date kept in the notes");
         return h("li", { class: r.title ? "" : "nr__bad" }, [
-          (r.title || "(no title)") + " \u2192 " + where + (r.feature ? " (" + r.feature + ")" : "") + (when ? " \u00b7 " + when : "") + (r.contentType ? " \u00b7 " + r.contentType : ""),
+          (r.title || "(no title)") + " \u2192 " + where + (r.feature ? " (" + r.feature + ")" : "") + (when ? " \u00b7 " + when : "") + (r.contentType ? " \u00b7 " + r.contentType : "") +
+            (r.series ? " \u00b7 Series: " + r.series + (r.seriesPart ? ", " + r.seriesPart : "") : ""),
           notes.length ? h("span", { class: "fine", text: " \u2014 " + notes.join("; ") }) : null]);
       })));
       return bad.length ? null : rows;
@@ -497,7 +502,7 @@
       h("h2", { text: "Add planned articles in bulk" }),
       h("p", { class: "note", text: "For a month's slate. Each line becomes a private Planned article you fill in later; nothing is published. Separate the parts with | (or upload an Excel or CSV file with the columns in this order). Only the title is required. Section names from the 2027 Editorial Blueprint (Her Body, She Was Here, Kitchen Table Money…) are matched to the website's sections, and a month like “Feb 2027” works as the date. Titles already in the newsroom are skipped." }),
       h("p", { class: "fine", text: "Sections: " + SETUP.sections.map(function (x) { return x.name; }).join(", ") + ". Dates as YYYY-MM-DD." }),
-      field("Paste the list", area), field("Or upload an Excel (.xlsx) or CSV file", fileIn, "Columns are read by their headings (Title or Story, Section or Recurring slot, Date, Type, Author, Notes), in any order. With several tabs, you choose which to read."), tabField, out,
+      field("Paste the list", area), field("Or upload an Excel (.xlsx) or CSV file", fileIn, "Columns are read by their headings (Title or Story, Section or Recurring slot, Date, Type, Author, Notes, Series, Part), in any order. A series not yet in the newsroom is started for you when an editor uploads. With several tabs, you choose which to read."), tabField, out,
       h("div", { class: "nr__actions" }, [
         h("button", { type: "button", class: "btn", text: "Add them as Planned", onclick: function () {
           var rows = check();
@@ -788,6 +793,19 @@
     drawCorr();
 
     var seriesOpts = [["", "Not part of a series"]].concat(SETUP.series.map(function (s) { return [s.id, s.title]; }));
+    var seriesSel = select("seriesId", seriesOpts, a.seriesId);
+    function newSeries() {
+      var name = (window.prompt("Name of the new series (for example, American Genocide):") || "").trim();
+      if (!name) return;
+      var have = SETUP.series.filter(function (x) { return x.title.toLowerCase() === name.toLowerCase(); })[0];
+      if (have) { seriesSel.value = have.id; mark(); return toast("\u201c" + have.title + "\u201d already exists; it is now chosen."); }
+      api("/api/articles", { action: "saveSeries", series: { title: name, status: "active", order: [] } }).then(function (d) {
+        SETUP.series.push({ id: d.series.id, title: d.series.title, slug: d.series.slug });
+        seriesSel.appendChild(h("option", { value: d.series.id, text: d.series.title }));
+        seriesSel.value = d.series.id; mark();
+        toast("Series started. Add its description and cover in the Series tab.");
+      }).catch(function (x) { toast(x.message, true); });
+    }
     var group = function (title, kids, open) { return h("details", { class: "nr__group", open: open }, [h("summary", { text: title })].concat(kids)); };
 
     form.appendChild(h("div", { class: "nr__head" }, [
@@ -839,11 +857,13 @@
           isEditor() && SETUP.staff && SETUP.staff.length ? field("Assigned to", assignBox, "Assigned writers see this story in their Articles list and can write it. To add someone, create their login in the Staff tab.") : null,
           field("Author (as printed on the story)", I("author", a.author || (a.id ? "" : ME.name))), field("Contributing authors", I("contributors", a.contributors)), field("About the author", T("authorBio", a.authorBio || (a.id ? "" : ME.bio), 3))], isEditor()),
         group("Topics and places", [field("Topics", topics), field("Places", places), field("Tags (comma separated)", I("tags", (a.tags || []).join(", ")))]),
-        group("Series and related reporting", [
-          field("Series", select("seriesId", seriesOpts, a.seriesId)), field("Part", I("seriesPart", a.seriesPart, { placeholder: "e.g. Part One, or Update" })),
+        group("Series and investigations", [
+          field("Series", seriesSel, "An investigative series such as American Genocide. Readers who search the series name find every published part, and each part links to the series page."),
+          isEditor() ? h("button", { type: "button", class: "linkbtn", text: "Start a new series", onclick: newSeries }) : null,
+          field("Part", I("seriesPart", a.seriesPart, { placeholder: "e.g. Part One, Part Two, or Update" })),
           field("Follows up on (article ID)", I("parentId", a.parentId)), field("Related article IDs (comma separated)", I("related", (a.related || []).join(", "))),
           a.id ? h("p", { class: "fine", text: "This article's ID: " + a.id }) : null,
-        ]),
+        ], true),
         group("Link and search engines", [
           field("Article link", I("slug", a.slug, { placeholder: "made from the title" }), a.slug ? "https://www.dbw-news.com/articles/" + a.slug + " \u2014 if you change it, the old link keeps working." : "Leave empty to make it from the title. It stays the same if the title changes."),
           field("Search engine title", I("seoTitle", a.seoTitle)), field("Search engine description", T("metaDescription", a.metaDescription, 2)),

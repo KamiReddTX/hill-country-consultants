@@ -145,7 +145,7 @@ export function card(a, words = 35) {
     secondary: a.secondary || [], contentType: a.contentType || "", opinion: OPINION_TYPES.includes(a.contentType),
     author: a.author || "", publishAt: a.publishAt, updatedAt: a.updatedAt, minutes: a.minutes || 1,
     image: a.image?.url ? { url: a.image.url, alt: a.image.alt || "" } : null, feature: a.feature || "", planMonth: a.planMonth || "",
-    topics: a.topics || [], places: a.places || [], series: a.seriesId || "", featured: !!a.featured, breaking: !!a.breaking,
+    topics: a.topics || [], places: a.places || [], series: a.seriesId || "", seriesPart: a.seriesId ? a.seriesPart || "" : "", featured: !!a.featured, breaking: !!a.breaking,
   };
 }
 
@@ -367,7 +367,7 @@ export async function homeData(st, now = Date.now()) {
 
 /* ---------------- search ---------------- */
 
-export function search(articles, q, f = {}, now = Date.now()) {
+export function search(articles, q, f = {}, now = Date.now(), seriesTitles = {}) {
   const words = String(q || "").toLowerCase().split(/\s+/).filter((w) => w.length > 1).slice(0, 12);
   let list = articles.filter((a) => isLive(a, now));
   if (f.section) list = list.filter((a) => a.section === f.section || (a.secondary || []).includes(f.section));
@@ -381,7 +381,8 @@ export function search(articles, q, f = {}, now = Date.now()) {
   if (!words.length) return list;
   const scored = list.map((a) => {
     const head = (a.title + " " + (a.subtitle || "")).toLowerCase();
-    const meta = [a.author, a.contributors, (a.topics || []).join(" "), (a.places || []).join(" "), (a.tags || []).join(" "), SECTION[a.section]?.name].join(" ").toLowerCase();
+    const meta = [a.author, a.contributors, (a.topics || []).join(" "), (a.places || []).join(" "), (a.tags || []).join(" "), SECTION[a.section]?.name,
+      seriesTitles[a.seriesId] || "", a.seriesId ? a.seriesPart || "" : ""].join(" ").toLowerCase();
     const body = ((a.text || "") + " " + (a.components || []).map((c) => (c.title || "") + " " + textOf(c.html)).join(" ")).toLowerCase();
     let score = 0;
     for (const w of words) {

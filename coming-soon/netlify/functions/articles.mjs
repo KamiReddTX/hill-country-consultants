@@ -29,7 +29,8 @@ export default async (req, context) => {
       return json({ series: { title: s.title, slug: s.slug, description: s.description, intro: s.intro, team: s.team, status: s.status, cover: s.cover, updatedAt: s.updatedAt }, items: ordered.map((a) => card(a, 40)) }, 200, cache);
     }
     const f = Object.fromEntries(["section", "topic", "place", "series", "author", "type", "year", "month"].map((k) => [k, clean(p.get(k), 80)]));
-    const found = search(all, clean(p.get("q"), 200), f);
+    const titles = Object.fromEntries((await allSeries(st)).map((x) => [x.id, x.title]));
+    const found = search(all, clean(p.get("q"), 200), f, Date.now(), titles);
     const page = Math.max(1, parseInt(p.get("page") || "1", 10) || 1);
     const items = found.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((a) => card(a, 40));
     const years = [...new Set(all.filter((a) => isLive(a)).map((a) => (a.publishAt || "").slice(0, 4)).filter(Boolean))].sort().reverse();
@@ -125,6 +126,18 @@ export default async (req, context) => {
       // An author who has a staff account (matched by name) is assigned the story.
       const byName = Object.fromEntries((await staffUsers(st)).filter((u) => !u.disabled).map((u) => [u.name.trim().toLowerCase(), u.id]));
       const added = [], skipped = [];
+      // A Series column files the story under that series (matched by name). Editors' new names start a new series.
+      const seriesList = await allSeries(st);
+      const seriesFor = async (name) => {
+        name = clean(name, 200);
+        if (!name) return "";
+        const hit = seriesList.find((x) => x.title.trim().toLowerCase() === name.toLowerCase());
+        if (hit) return hit.id;
+        if (!CAN.manageSite(me)) return "";
+        const r = await saveSeries(st, me, { title: name, status: "active" });
+        if (r.series) { seriesList.push(r.series); return r.series.id; }
+        return "";
+      };
       for (const row of rows) {
         const title = clean(row.title, 300);
         if (!title) continue;
@@ -132,6 +145,7 @@ export default async (req, context) => {
         const r = await saveArticle(st, me, { title, section: row.section || "", contentType: row.contentType, publishAt: row.publishAt || "",
           planMonth: row.planMonth || "", feature: clean(row.feature, 120), topics: Array.isArray(row.topics) ? row.topics : [],
           author: clean(row.author, 200), notes: clean(row.notes, 2000), status: "planned", body: "",
+          seriesId: await seriesFor(row.series), seriesPart: clean(row.seriesPart, 40),
           ...(byName[clean(row.author, 200).toLowerCase()] && CAN.editAnyArticle(me) ? { assignees: [byName[clean(row.author, 200).toLowerCase()]] } : {}) });
         if (r.error) skipped.push(title + " (" + r.error + ")"); else { added.push(title); have.add(title.toLowerCase()); }
       }
