@@ -101,7 +101,7 @@
   });
 
   var TABS = [
-    ["articles", "Articles"], ["edit", "Write"], ["series", "Series"], ["history", "Today in History", true], ["home", "Home page", true], ["topics", "Topics", true],
+    ["articles", "Articles"], ["edit", "Write"], ["series", "Series"], ["issues", "Issues & themes", true], ["history", "Today in History", true], ["home", "Home page", true], ["topics", "Topics", true],
     ["volunteer", "Volunteer", true], ["staff", "Staff", "admin"], ["account", "My account"],
   ];
   function start(d) {
@@ -133,10 +133,23 @@
     route.last = location.hash || "#articles";
     $$("[data-tab]").forEach(function (a) { a.toggleAttribute("aria-current", a.getAttribute("data-tab") === parts[0]); });
     var view = $("[data-view]"); view.textContent = "";
-    var fn = { articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewArticles;
+    var fn = { articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewArticles;
     fn(view, parts[1]);
   }
 
+  var MONTHNAMES_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var monthName = function (m) { return m ? MONTHNAMES_FULL[+m.slice(5) - 1] + " " + m.slice(0, 4) : ""; };
+  var issueLabel = function (m) {
+    if (!m) return "";
+    var i = (SETUP.issues || []).filter(function (x) { return x.month === m; })[0];
+    return monthName(m) + (i && i.title ? " \u00b7 " + i.title : "");
+  };
+  var issueOptions = function (current) {
+    var list = (SETUP.issues || []).slice();
+    if (current && !list.some(function (x) { return x.month === current; })) list.push({ month: current, title: "" });
+    list.sort(function (a, b) { return a.month.localeCompare(b.month); });
+    return [["", "Not placed in an issue"]].concat(list.map(function (x) { return [x.month, issueLabel(x.month)]; }));
+  };
   var SEC = function (k) { var s = SETUP.sections.filter(function (x) { return x.key === k; })[0]; return s ? s.name : k; };
   var STAT = function (k) { var s = SETUP.statuses.filter(function (x) { return x[0] === k; })[0]; return s ? s[1] : k; };
 
@@ -148,6 +161,7 @@
       field("Section", select("section", [["", "Any section"]].concat(SETUP.sections.map(function (s) { return [s.key, s.name]; })))),
       field("Topic", select("topic", [["", "Any topic"]].concat(SETUP.taxonomy.topics.map(function (t) { return [t.key, t.name]; })))),
       field("Author", h("input", { type: "search", name: "author" })),
+      field("Issue", select("issue", [["", "Any issue"]].concat(issueOptions("").slice(1)))),
       field("Published from", h("input", { type: "date", name: "from" })),
       h("label", { class: "check" }, [h("input", { type: "checkbox", name: "mineOnly" }), h("span", { text: " Assigned to me" })]),
     ]);
@@ -164,7 +178,7 @@
         return (!f.q || (a.title + " " + a.author).toLowerCase().indexOf(f.q) >= 0) && (!f.status || a.status === f.status) &&
           (!f.section || a.section === f.section || a.secondary.indexOf(f.section) >= 0) && (!f.topic || a.topics.indexOf(f.topic) >= 0) &&
           (!f.author || ((a.author || "") + " " + (a.assigned || []).join(" ")).toLowerCase().indexOf(f.author) >= 0) && (!f.from || (a.publishAt || "") >= f.from) &&
-          (!f.mineOnly || a.assignedToMe);
+          (!f.mineOnly || a.assignedToMe) && (!f.issue || a.planMonth === f.issue);
       });
       table.textContent = "";
       if (!rows.length) { table.appendChild(h("p", { class: "note", text: items.length ? "Nothing matches those filters." : "No articles yet. Choose New article to write the first one." })); return; }
@@ -176,7 +190,7 @@
             h("td", {}, [h("span", { class: "nr__status nr__status--" + a.status, text: STAT(a.status) })]),
             h("td", { text: (a.sectionName || "To choose") + (a.feature ? " \u00b7 " + a.feature : "") }), h("td", { text: a.author || "" }),
             h("td", { text: (a.assigned || []).join(", ") }),
-            h("td", { text: a.publishAt ? fmt(a.publishAt) : a.planMonth ? "Planned for " + new Date(a.planMonth + "-15").toLocaleString([], { month: "short", year: "numeric" }) : "" }), h("td", { text: String(a.words || 0) }),
+            h("td", { text: a.publishAt ? fmt(a.publishAt) : a.planMonth ? issueLabel(a.planMonth) : "" }), h("td", { text: String(a.words || 0) }),
             h("td", {}, [a.status === "published" || a.status === "scheduled" ? h("button", { type: "button", class: "linkbtn", text: "Copy link", onclick: function () { copyLink(a.url); } }) : null]),
           ]);
         })),
@@ -468,7 +482,7 @@
         (later ? " " + later + " will be saved with the website section still to choose; pick one in each story before it moves past planning." : "") }));
       out.appendChild(h("ol", {}, rows.map(function (r) {
         var where = r.section ? SEC(r.section) : "section to choose";
-        var when = r.publishAt ? r.dateText : r.planMonth ? MON[+r.planMonth.slice(5) - 1] + " " + r.planMonth.slice(0, 4) : "";
+        var when = r.publishAt ? r.dateText : r.planMonth ? issueLabel(r.planMonth) : "";
         var notes = [];
         if (r.newName) notes.push("\u201c" + r.sectionText + "\u201d kept as its column");
         if (r.dateKept) notes.push("date kept in the notes");
@@ -803,7 +817,7 @@
       h("aside", { class: "nr__side" }, [
         group("Publishing", [
           field("Status", select("status", statuses, a.status)),
-          field("Planned for (month)", I("planMonth", a.planMonth, { type: "month" })),
+          field("Issue", select("planMonth", issueOptions(a.planMonth), a.planMonth), "The monthly issue and theme this story belongs to. Add or change themes in the Issues & themes tab."),
           field("Publication date and time", I("publishAt", localDT(a.publishAt), { type: "datetime-local" }), "For Scheduled, the article goes up at this time (your time zone). Published with no time uses now."),
           isEditor() ? h("label", { class: "check" }, [h("input", { type: "checkbox", name: "featured", checked: a.featured }), h("span", { text: " Featured article" })]) : null,
           isEditor() ? h("label", { class: "check" }, [h("input", { type: "checkbox", name: "breaking", checked: a.breaking }), h("span", { text: " Breaking news" })]) : null,
@@ -977,6 +991,80 @@
       });
       formBox.appendChild(f);
     }
+  }
+
+  /* ---------- Issues & themes ---------- */
+  function viewIssues(view) {
+    view.appendChild(h("h1", { text: "Issues & themes" }));
+    view.appendChild(h("p", { class: "note", text: "One issue per month, with its theme. Every article's Issue drop-down lists these. The title and subtitle can show on published articles (\u201cFrom the January 2027 issue: Who Taught You?\u201d); the private notes never do." }));
+    var list = (SETUP.issues || []).map(function (x) { return Object.assign({}, x); });
+    var box = h("div");
+    var counts = {};
+    api("/api/articles", { action: "list" }).then(function (d) { d.items.forEach(function (a) { if (a.planMonth) counts[a.planMonth] = (counts[a.planMonth] || 0) + 1; }); draw(); });
+    function draw() {
+      box.textContent = "";
+      list.sort(function (a, b) { return a.month.localeCompare(b.month); });
+      list.forEach(function (x, i) {
+        var inp = function (k, label, attrs, area) {
+          var el = area ? h("textarea", { rows: 3, text: x[k] || "" }) : h("input", Object.assign({ value: x[k] || "" }, attrs || {}));
+          el.addEventListener("input", function () { x[k] = el.value; if (k === "month") legend.textContent = monthName(x.month) || "New issue"; });
+          return field(label, el);
+        };
+        var legend = h("legend", { text: monthName(x.month) || "New issue" });
+        box.appendChild(h("fieldset", { class: "nr__doc" }, [legend,
+          h("p", { class: "fine", text: (counts[x.month] || 0) + " articles in this issue" }),
+          h("div", { class: "row2" }, [inp("month", "Month", { type: "month" }), inp("title", "Theme title")]),
+          inp("subtitle", "Subtitle"), inp("description", "Description", null, true), inp("notes", "Private notes (cover plans; never shown)", null, true),
+          h("button", { type: "button", class: "linkbtn linkbtn--red", text: "Remove this issue", onclick: function () {
+            if (counts[x.month] && !confirm(counts[x.month] + " articles are in this issue. They keep their month but lose the theme name until you add the issue back. Remove it?")) return;
+            list.splice(i, 1); draw();
+          } })]));
+      });
+    }
+    function addMonth() {
+      var last = list.map(function (x) { return x.month; }).sort().pop() || new Date().toISOString().slice(0, 7);
+      var y = +last.slice(0, 4), m = +last.slice(5) + 1; if (m > 12) { m = 1; y++; }
+      list.push({ month: y + "-" + ("0" + m).slice(-2), title: "", subtitle: "", description: "", notes: "" }); draw();
+    }
+    // Read a Word theme calendar: each issue starts with a line like "JANUARY 2028", then its title,
+    // subtitle and description; a planning note ("Planned cover\u2026", "Approved\u2026") goes to private notes.
+    var importer = h("input", { type: "file", accept: ".docx", class: "sr-only", id: "theme-in" });
+    importer.addEventListener("change", function () {
+      var f = importer.files[0]; if (!f) return; importer.value = "";
+      if (!window.mammoth) return toast("The Word reader did not load. Refresh the page.", true);
+      f.arrayBuffer().then(function (buf) { return window.mammoth.extractRawText({ arrayBuffer: buf }); }).then(function (r) {
+        var lines = r.value.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean), found = [], cur = null;
+        lines.forEach(function (l) {
+          var m = /^(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{4})$/i.exec(l);
+          if (m) { cur = { month: m[2] + "-" + ("0" + (MONTHNAMES_FULL.map(function (x) { return x.toLowerCase(); }).indexOf(m[1].toLowerCase()) + 1)).slice(-2), title: "", subtitle: "", description: "", notes: "", done: false }; found.push(cur); return; }
+          if (!cur || cur.done) return;
+          if (/^top (five|5)|^\d+\.\s/i.test(l) || /preview:/i.test(l)) { cur.done = true; return; }
+          if (!cur.title) cur.title = l;
+          else if (!cur.subtitle) cur.subtitle = l;
+          else if (!cur.description) cur.description = l;
+          else cur.notes = (cur.notes ? cur.notes + " " : "") + l;
+        });
+        if (!found.length) return toast("No months were found. Each issue should start with a line like \u201cJANUARY 2028\u201d.", true);
+        var added = 0, updated = 0;
+        found.forEach(function (n) {
+          delete n.done;
+          var ex = list.filter(function (x) { return x.month === n.month; })[0];
+          if (ex) { Object.assign(ex, n); updated++; } else { list.push(n); added++; }
+        });
+        draw();
+        toast("Read " + found.length + " issues from " + f.name + " (" + added + " new, " + updated + " updated). Review them, then tap Save.");
+      }).catch(function () { toast("That Word file could not be read. Save it again as .docx and retry.", true); });
+    });
+    view.appendChild(h("div", { class: "nr__actions" }, [
+      h("button", { type: "button", class: "btn", text: "Save the issues", onclick: function () {
+        api("/api/articles", { action: "saveIssues", issues: list }).then(function (d) { SETUP.issues = d.issues; list = d.issues.map(function (x) { return Object.assign({}, x); }); draw(); toast("Saved."); })
+          .catch(function (x) { toast(x.message, true); });
+      } }),
+      h("button", { type: "button", class: "btn btn--ink", text: "Add the next month", onclick: addMonth }),
+      h("label", { class: "btn btn--ink", for: "theme-in", text: "Import a theme calendar (Word)" }), importer,
+    ]));
+    view.appendChild(box);
+    draw();
   }
 
   /* ---------- Today in Black Women's History ---------- */

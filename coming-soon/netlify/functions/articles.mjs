@@ -10,6 +10,7 @@ import {
   revisions, taxonomy, saveTaxonomy, allSeries, saveSeries, homeConfig, saveHome, homeData, search,
 } from "../lib/newsroom.mjs";
 import { PLANNING } from "../lib/planning.mjs";
+import { allIssues, saveIssues } from "../lib/issues.mjs";
 
 const PER_PAGE = 12;
 
@@ -47,7 +48,7 @@ export default async (req, context) => {
       const series = await allSeries(st);
       const staffList = CAN.editAnyArticle(me) ? (await staffUsers(st)).filter((u) => !u.disabled).map((u) => ({ id: u.id, name: u.name, role: u.role })) : [];
       return json({ sections: SECTIONS, contentTypes: CONTENT_TYPES, statuses: STATUSES, components: COMPONENTS, homeBlocks: HOME_BLOCKS,
-        taxonomy: await taxonomy(st), series: series.map((s) => ({ id: s.id, title: s.title, slug: s.slug })), staff: staffList });
+        taxonomy: await taxonomy(st), series: series.map((s) => ({ id: s.id, title: s.title, slug: s.slug })), staff: staffList, issues: await allIssues(st) });
     }
     case "list": {
       // The private dashboard: every article this person may see, filtered. No bodies.
@@ -135,6 +136,13 @@ export default async (req, context) => {
         if (r.error) skipped.push(title + " (" + r.error + ")"); else { added.push(title); have.add(title.toLowerCase()); }
       }
       return json({ added, skipped });
+    }
+    case "issues":
+      return json({ issues: await allIssues(st) });
+    case "saveIssues": {
+      if (!CAN.manageSite(me)) return deny("change the issues and themes");
+      const r = await saveIssues(st, b.issues);
+      return json(r, r.error ? 400 : 200);
     }
     case "loadPlanning": {
       // The 14-title catalog, as private "Planned" records. Skips any title or link already in use.

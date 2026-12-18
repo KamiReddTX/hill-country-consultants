@@ -423,6 +423,10 @@ export function articleHTML(a, extras = {}) {
     "<span>" + (a.minutes || 1) + " min read</span></div>");
   out.push('<div class="share" data-share data-url="' + esc(url) + '" data-title="' + esc(a.title) + '"></div>');
   out.push("</header>");
+  if (extras.issue && extras.issue.title) {
+    const [y, m] = extras.issue.month.split("-");
+    out.push('<p class="story__series">From the ' + MONTHS[+m - 1] + " " + y + " issue: <strong>" + esc(extras.issue.title) + "</strong>" + (extras.issue.subtitle ? " &middot; " + esc(extras.issue.subtitle) : "") + "</p>");
+  }
   if (a.seriesId && extras.series) {
     const sr = extras.series;
     out.push('<p class="story__series">Part of <a href="/series/' + esc(sr.slug) + '">' + esc(sr.title) + "</a>" + (a.seriesPart ? " &middot; " + esc(a.seriesPart) : "") + "</p>");
