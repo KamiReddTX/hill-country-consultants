@@ -695,26 +695,54 @@
     var assignBox = checks("assignees", (SETUP.staff || []).map(function (u) { return [u.id, u.name]; }), a.authorIds || (a.id ? [] : [ME.id]));
     var secondary = checks("secondary", secOpts, a.secondary), topics = checks("topics", topicOpts, a.topics), places = checks("places", placeOpts, a.places);
 
-    // featured photo
-    var image = a.image ? Object.assign({}, a.image) : null;
-    var imgBox = h("div", { class: "nr__img" });
+    // photos: 3 to 5 per article. Photo 1 leads the story; the rest are spaced through it.
+    var PMIN = (SETUP.photos && SETUP.photos.min) || 3, PMAX = (SETUP.photos && SETUP.photos.max) || 5;
+    var pics = [a.image].concat(a.photos || []).filter(function (p) { return p && p.url; }).map(function (p) { return Object.assign({}, p); });
+    var imgBox = h("div", { class: "nr__photos" });
+    var GATE = ["pending-review", "fact-checking", "approved", "scheduled", "published"];
+    function photoProblem(status) {
+      if (GATE.indexOf(status) < 0) return "";
+      if (pics.length < PMIN) return "This story needs at least " + PMIN + " photos before it goes to the editors or is published. It has " + pics.length + ".";
+      for (var i = 0; i < pics.length; i++) if (!(pics[i].alt || "").trim() || !(pics[i].credit || "").trim()) return "Photo " + (i + 1) + " needs its alt text and a photo credit.";
+      return "";
+    }
     function drawImage() {
       imgBox.textContent = "";
-      if (image && image.url) {
-        imgBox.appendChild(h("img", { src: image.url, alt: "" }));
-        [["alt", "Alt text (describe the photo for blind readers)"], ["caption", "Caption"], ["credit", "Photographer"], ["source", "Source"], ["copyright", "Copyright"], ["license", "Usage or licensing notes"]].forEach(function (f) {
-          var inp = I("img_" + f[0], image[f[0]]); inp.addEventListener("input", function () { image[f[0]] = inp.value; });
-          imgBox.appendChild(field(f[1], inp));
-        });
-        imgBox.appendChild(h("button", { type: "button", class: "linkbtn", text: "Remove photo", onclick: function () { image = null; mark(); drawImage(); } }));
-      }
-      var pick = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
-      pick.addEventListener("change", function () {
-        var f = pick.files[0]; if (!f) return;
-        toast("Uploading\u2026");
-        shrink(f).then(upload).then(function (m) { image = Object.assign(image || {}, { mediaId: m.id, url: m.url }); mark(); drawImage(); }).catch(function (e) { toast(e.message, true); });
+      var need = Math.max(0, PMIN - pics.length);
+      imgBox.appendChild(h("p", { class: need ? "nr__count nr__count--short" : "nr__count", text: pics.length + " of " + PMAX + " photos" +
+        (need ? " \u00b7 add " + need + " more before this story goes to the editors" : " \u00b7 ready") }));
+      imgBox.appendChild(h("p", { class: "fine", text: "Photo 1 is the lead photo at the top of the story. Photos 2 to " + PMAX + " are placed through the article automatically, evenly spaced, the same way on every story. Use Move up to change the order." }));
+      pics.forEach(function (p, i) {
+        var card = h("div", { class: "nr__photo" }, [
+          h("div", { class: "nr__photohead" }, [h("img", { src: p.url, alt: "" }), h("strong", { text: i === 0 ? "Photo 1 \u00b7 lead photo" : "Photo " + (i + 1) + " \u00b7 inside the story" })]),
+        ]);
+        var fld = function (key, label, hint, req) {
+          var inp = I("pic" + i + "_" + key, p[key]); if (req) inp.setAttribute("aria-required", "true");
+          inp.addEventListener("input", function () { p[key] = inp.value; mark(); });
+          return field(label + (req ? " (required)" : ""), inp, hint);
+        };
+        card.appendChild(fld("alt", "Alt text", "Describe the photo for readers who can't see it.", true));
+        card.appendChild(fld("caption", "Caption"));
+        card.appendChild(fld("credit", "Photo credit", "Photographer or source, e.g. Kami Redd/DBW News.", true));
+        card.appendChild(h("details", {}, [h("summary", { text: "Rights and licensing" }), fld("source", "Source"), fld("copyright", "Copyright"), fld("license", "Usage or licensing notes")]));
+        card.appendChild(h("div", { class: "nr__actions" }, [
+          i > 0 ? h("button", { type: "button", class: "linkbtn", text: i === 1 ? "Make this the lead photo" : "Move up", onclick: function () { var t = pics[i - 1]; pics[i - 1] = pics[i]; pics[i] = t; mark(); drawImage(); } }) : null,
+          h("button", { type: "button", class: "linkbtn", text: "Remove", onclick: function () { pics.splice(i, 1); mark(); drawImage(); } }),
+        ]));
+        imgBox.appendChild(card);
       });
-      imgBox.appendChild(field(image ? "Replace the featured photo" : "Featured photo", pick, "Large photos are resized for the web before upload; your original file is not changed."));
+      if (pics.length < PMAX) {
+        var pick = h("input", { type: "file", multiple: true, accept: "image/jpeg,image/png,image/webp" });
+        pick.addEventListener("change", function () {
+          var files = Array.prototype.slice.call(pick.files, 0, PMAX - pics.length); if (!files.length) return;
+          if (pick.files.length > files.length) toast("Only " + PMAX + " photos fit; the first " + files.length + " were added.", true);
+          toast("Uploading " + files.length + (files.length === 1 ? " photo\u2026" : " photos\u2026"));
+          files.reduce(function (chain, f) {
+            return chain.then(function () { return shrink(f).then(upload).then(function (m) { pics.push({ mediaId: m.id, url: m.url }); mark(); drawImage(); }); });
+          }, Promise.resolve()).then(function () { toast("Uploaded. Add each photo's alt text and credit."); }).catch(function (e) { toast(e.message, true); drawImage(); });
+        });
+        imgBox.appendChild(field(pics.length ? "Add more photos" : "Upload photos", pick, "You can pick several at once. Large photos are resized for the web; your original files are not changed."));
+      }
     }
     drawImage();
 
@@ -852,7 +880,12 @@
           field("Article summary", T("summary", a.summary, 3), "Shown at the top of the article page, under the photo."),
           h("div", { class: "nr__pvprev", "data-pvprev": "" }),
         ], true),
-        group("Featured photo", [imgBox], !!image),
+        group("Photos (" + PMIN + " required, up to " + PMAX + ")", [imgBox], true),
+        group("How every article is laid out online", [h("ol", { class: "nr__layout" }, [
+          "Section and type labels, headline, subheadline", "Byline, date, reading time, share buttons", "Issue line and series line, when set",
+          "Photo 1, the lead photo, with caption and credit", "Opinion label (opinion pieces only) and the summary",
+          "The article, with photos 2 to " + PMAX + " spaced evenly through it", "Investigative parts, sources and documents, corrections",
+          "About the author, the other parts of the series, related reporting", "Support the newsroom"].map(function (t) { return h("li", { text: t }); }))]),
         group("Bylines and assignment", [
           isEditor() && SETUP.staff && SETUP.staff.length ? field("Assigned to", assignBox, "Assigned writers see this story in their Articles list and can write it. To add someone, create their login in the Staff tab.") : null,
           field("Author (as printed on the story)", I("author", a.author || (a.id ? "" : ME.name))), field("Contributing authors", I("contributors", a.contributors)), field("About the author", T("authorBio", a.authorBio || (a.id ? "" : ME.bio), 3))], isEditor()),
@@ -899,13 +932,15 @@
         seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"),
         related: v("related").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         featured: form.featured ? form.featured.checked : a.featured, breaking: form.breaking ? form.breaking.checked : a.breaking,
-        status: v("status"), publishAt: v("publishAt") ? new Date(v("publishAt")).toISOString() : "", image: image,
+        status: v("status"), publishAt: v("publishAt") ? new Date(v("publishAt")).toISOString() : "", image: pics[0] || null, photos: pics.slice(1),
         components: comps, documents: docs, corrections: corr, slug: v("slug"),
         seoTitle: v("seoTitle"), metaDescription: v("metaDescription"), socialDescription: v("socialDescription"), notes: v("notes"),
       };
     }
     function save() {
       var data = collect();
+      var prob = (data.status !== a.status || pics.length >= PMIN) ? photoProblem(data.status) : "";
+      if (prob) { toast(prob + " Add them under Photos.", true); var g = imgBox.closest("details"); if (g) { g.open = true; g.scrollIntoView({ block: "start" }); } return Promise.reject(new Error(prob)); }
       if (data.status === "published" && a.status !== "published" && !confirm("Publish \u201c" + data.title + "\u201d now? It goes on the public site.")) return Promise.reject(new Error("cancelled"));
       saveState.textContent = "Saving\u2026";
       return api("/api/articles", { action: "save", article: data }).then(function (d) {

@@ -6,7 +6,7 @@
 //  POST (staff, JSON, X-DBW: 1): see the actions below.
 import { store, json, clean, CAN, staff, sign, isSlug } from "../lib/core.mjs";
 import {
-  SECTIONS, SECTION, CONTENT_TYPES, STATUSES, COMPONENTS, HOME_BLOCKS, allArticles, getArticle, saveArticle, card, isLive, canEdit,
+  SECTIONS, SECTION, CONTENT_TYPES, STATUSES, PHOTOS_MIN, PHOTOS_MAX, COMPONENTS, HOME_BLOCKS, allArticles, getArticle, saveArticle, card, isLive, canEdit,
   revisions, taxonomy, saveTaxonomy, allSeries, saveSeries, homeConfig, saveHome, homeData, search,
 } from "../lib/newsroom.mjs";
 import { PLANNING } from "../lib/planning.mjs";
@@ -48,7 +48,7 @@ export default async (req, context) => {
     case "setup": {
       const series = await allSeries(st);
       const staffList = CAN.editAnyArticle(me) ? (await staffUsers(st)).filter((u) => !u.disabled).map((u) => ({ id: u.id, name: u.name, role: u.role })) : [];
-      return json({ sections: SECTIONS, contentTypes: CONTENT_TYPES, statuses: STATUSES, components: COMPONENTS, homeBlocks: HOME_BLOCKS,
+      return json({ sections: SECTIONS, contentTypes: CONTENT_TYPES, statuses: STATUSES, photos: { min: PHOTOS_MIN, max: PHOTOS_MAX }, components: COMPONENTS, homeBlocks: HOME_BLOCKS,
         taxonomy: await taxonomy(st), series: series.map((s) => ({ id: s.id, title: s.title, slug: s.slug })), staff: staffList, issues: await allIssues(st) });
     }
     case "list": {

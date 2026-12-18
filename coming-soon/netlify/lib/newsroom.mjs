@@ -41,6 +41,22 @@ export const STATUSES = [
 ];
 export const STATUS_NAME = Object.fromEntries(STATUSES);
 
+/* Photos: every article carries 3 to 5. Photo 1 leads the story; photos 2-5 sit inside it.
+   A story can be drafted with fewer, but it needs 3 (each with alt text and a credit)
+   before it goes to the editors or is published. */
+export const PHOTOS_MIN = 3, PHOTOS_MAX = 5;
+const PHOTO_GATE = ["pending-review", "fact-checking", "approved", "scheduled", "published"];
+function cleanPhoto(p) {
+  if (!p || !(p.mediaId || /^https:\/\//.test(p.url || "") || /^\/api\/media\//.test(p.url || ""))) return null;
+  return {
+    mediaId: clean(p.mediaId, 40), url: clean(p.url, 500), alt: clean(p.alt, 400),
+    caption: clean(p.caption, 600), credit: clean(p.credit, 200), source: clean(p.source, 200),
+    copyright: clean(p.copyright, 200), license: clean(p.license, 400),
+  };
+}
+/** Every photo on an article, lead photo first. */
+export function photosOf(a) { return [a.image, ...(a.photos || [])].filter((p) => p && p.url); }
+
 export const COMPONENTS = [
   "Key Findings", "Investigation Summary", "Timeline of Events", "Supporting Evidence", "Public Records",
   "Official Statements", "Agency Responses", "Requests for Comment", "Interview Excerpts", "Research Methodology",
@@ -180,6 +196,18 @@ export async function saveArticle(st, user, input) {
   const body = cleanHTML(input.body);
   if (["scheduled", "published"].includes(status) && !textOf(body)) return { error: "A published article needs its full text." };
 
+  const lead = cleanPhoto(input.image);
+  const extra = (Array.isArray(input.photos) ? input.photos : []).map(cleanPhoto).filter(Boolean).slice(0, PHOTOS_MAX - (lead ? 1 : 0));
+  const pics = [lead, ...extra].filter(Boolean);
+  // Stories published before this rule keep working: the check runs when a story moves forward, or once it already met it.
+  const hadPhotos = existing ? photosOf(existing).length : 0;
+  if (PHOTO_GATE.includes(status) && (status !== existing?.status || hadPhotos >= PHOTOS_MIN)) {
+    if (pics.length < PHOTOS_MIN)
+      return { error: "This story needs at least " + PHOTOS_MIN + " photos before it goes to the editors or is published. It has " + pics.length + ". Add them under Photos." };
+    const k = pics.findIndex((p) => !p.alt || !p.credit);
+    if (k >= 0) return { error: "Photo " + (k + 1) + " needs its alt text (a description for blind readers) and a photo credit." };
+  }
+
   let publishAt = clean(input.publishAt, 40);
   if (publishAt && isNaN(Date.parse(publishAt))) return { error: "That publication date and time is not valid." };
   if (status === "scheduled" && !publishAt) return { error: "Choose when the scheduled article goes up." };
@@ -232,11 +260,7 @@ export async function saveArticle(st, user, input) {
     featured: CAN.publish(user) ? !!input.featured : !!existing?.featured,
     breaking: CAN.publish(user) ? !!input.breaking : !!existing?.breaking,
     status, publishAt: publishAt || "",
-    image: input.image && (input.image.mediaId || /^https:\/\//.test(input.image.url || "")) ? {
-      mediaId: clean(input.image.mediaId, 40), url: clean(input.image.url, 500), alt: clean(input.image.alt, 400),
-      caption: clean(input.image.caption, 600), credit: clean(input.image.credit, 200), source: clean(input.image.source, 200),
-      copyright: clean(input.image.copyright, 200), license: clean(input.image.license, 400),
-    } : null,
+    image: lead, photos: extra,
     components: (Array.isArray(input.components) ? input.components : []).slice(0, 20)
       .map((c) => ({ type: COMPONENTS.includes(c.type) ? c.type : "Notes", title: clean(c.title, 200), html: cleanHTML(c.html) }))
       .filter((c) => textOf(c.html)),
@@ -403,6 +427,41 @@ export function longDate(iso) {
   return MONTHS[+p[1] - 1] + " " + +p[2] + ", " + p[0];
 }
 
+function figure(p, cls) {
+  const cap = [p.caption ? esc(p.caption) : "", p.credit ? '<span class="story__credit">' + esc(p.credit) + "</span>" : ""].filter(Boolean).join(" ");
+  return '<figure class="' + cls + '"><img src="' + esc(p.url) + '" alt="' + esc(p.alt || "") + '" loading="lazy" decoding="async">' +
+    (cap ? "<figcaption>" + cap + "</figcaption>" : "") + "</figure>";
+}
+/** Splits cleaned article HTML into its top-level blocks (paragraphs, headings, lists, quotes). */
+export function blocksOf(html) {
+  const out = []; let depth = 0, start = 0; const re = /<(\/?)([a-z][a-z0-9]*)\b[^>]*?(\/?)>/gi; let m;
+  const VOID = /^(br|hr|img)$/i;
+  while ((m = re.exec(html))) {
+    if (VOID.test(m[2]) || m[3]) { if (depth === 0 && /^(hr|img)$/i.test(m[2])) { out.push(html.slice(start, re.lastIndex)); start = re.lastIndex; } continue; }
+    if (m[1]) { depth--; if (depth <= 0) { depth = 0; out.push(html.slice(start, re.lastIndex)); start = re.lastIndex; } }
+    else depth++;
+  }
+  if (html.slice(start).trim()) out.push(html.slice(start));
+  return out.map((b) => b.trim()).filter(Boolean);
+}
+/** The body with photos 2-5 spaced evenly through it: never before the second paragraph,
+    never right after a heading, never two in a row. Photos that do not fit close the story. */
+export function bodyWithPhotos(html, photos) {
+  const blocks = blocksOf(html), n = photos.length;
+  if (!n) return { body: html, rest: [] };
+  const spots = [];
+  for (let k = 1; k <= n; k++) {
+    let at = Math.max(2, Math.round((k * blocks.length) / (n + 1)));
+    while (at < blocks.length && /^<h[2-4]/i.test(blocks[at - 1])) at++;
+    if (spots.length && at <= spots[spots.length - 1] + 1) at = spots[spots.length - 1] + 2;
+    if (at >= blocks.length) break;
+    spots.push(at);
+  }
+  const out = [];
+  blocks.forEach((b, i) => { out.push(b); const k = spots.indexOf(i + 1); if (k >= 0) out.push(figure(photos[k], "story__fig story__fig--inline")); });
+  return { body: out.join("\n"), rest: photos.slice(spots.length) };
+}
+
 export function articleHTML(a, extras = {}) {
   const s = SECTION[a.section] || { name: "", page: "" };
   const opinion = OPINION_TYPES.includes(a.contentType);
@@ -432,15 +491,13 @@ export function articleHTML(a, extras = {}) {
     const sr = extras.series;
     out.push('<p class="story__series">Part of <a href="/series/' + esc(sr.slug) + '">' + esc(sr.title) + "</a>" + (a.seriesPart ? " &middot; " + esc(a.seriesPart) : "") + "</p>");
   }
-  if (a.image?.url) {
-    out.push('<figure class="story__fig"><img src="' + esc(a.image.url) + '" alt="' + esc(a.image.alt || "") + '">');
-    const cap = [a.image.caption ? esc(a.image.caption) : "", a.image.credit ? '<span class="story__credit">' + esc(a.image.credit) + "</span>" : ""].filter(Boolean).join(" ");
-    if (cap) out.push("<figcaption>" + cap + "</figcaption>");
-    out.push("</figure>");
-  }
+  const pics = photosOf(a);
+  if (pics[0]) out.push(figure(pics[0], "story__fig story__fig--lead").replace(' loading="lazy"', ' fetchpriority="high"'));
   if (opinion) out.push('<p class="story__opinion-note">This is ' + (a.contentType === "Investigative Editorial" ? "an investigative editorial" : "opinion") + ": the view of its author, labelled so it is not mistaken for straight news.</p>");
   if (a.summary) out.push('<p class="story__intro">' + esc(a.summary) + "</p>");
-  out.push('<div class="story__body">' + a.body + "</div>");
+  const placed = bodyWithPhotos(a.body, pics.slice(1));
+  out.push('<div class="story__body">' + placed.body + "</div>");
+  if (placed.rest.length) out.push('<section class="story__gallery" aria-label="More photos">' + placed.rest.map((p) => figure(p, "story__fig")).join("") + "</section>");
   for (const c of a.components || []) {
     out.push('<section class="story__part"><h2>' + esc(c.title || c.type) + "</h2>" + c.html + "</section>");
   }
@@ -484,7 +541,7 @@ export function articleLD(a) {
       headline: a.seoTitle || a.title, description: a.metaDescription || a.subtitle || excerpt(a.text, 30),
       url, mainEntityOfPage: url, datePublished: a.publishAt, dateModified: a.publicUpdatedAt || a.publishAt,
       articleSection: s?.name, wordCount: a.words,
-      image: a.image?.url ? [a.image.url.startsWith("/") ? "https://www.dbw-news.com" + a.image.url : a.image.url] : undefined,
+      image: photosOf(a).length ? photosOf(a).map((p) => p.url.startsWith("/") ? "https://www.dbw-news.com" + p.url : p.url) : undefined,
       author: a.author ? [{ "@type": "Person", name: a.author }] : [{ "@type": "Organization", name: "DBW News" }],
       publisher: { "@type": "NewsMediaOrganization", name: "DBW News", logo: { "@type": "ImageObject", url: "https://www.dbw-news.com/dbw-news-seal-512.png" } },
     },
