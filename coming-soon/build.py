@@ -24,7 +24,7 @@ GIVE_ONLINE = "https://givebutter.com/c/dbw-media-founding-donors"
 
 # Pages that are drafts awaiting approval: built with a review banner, kept out of
 # search engines and the sitemap. Remove a page from this set once its copy is approved.
-DRAFTS = {"about.html", "standards.html", "privacy.html"}
+DRAFTS = set()  # About, Our Standards and Privacy were approved on Dec. 21
 # Drafts are built only for review copies (run: DBW_DRAFTS=1 python3 build.py). A normal
 # build, the one published, leaves them out and drops every link that points to them.
 import os
@@ -310,7 +310,7 @@ def build(src: pathlib.Path) -> None:
     if 'id="desk"' in body:
         out += '<script src="desk.js"></script>\n'
     out += "</body>\n</html>\n"
-    if not INCLUDE_DRAFTS:
+    if DRAFTS and not INCLUDE_DRAFTS:
         drafts = "|".join(re.escape(d) for d in DRAFTS)
         out = re.sub(r'\s*<a href="(?:' + drafts + r')[^"]*">[^<]*</a>\.?', "", out)
     if name == "404.html":

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://dbw-news.com/about</loc></url>
   <url><loc>https://dbw-news.com/advertise</loc></url>
   <url><loc>https://dbw-news.com/be-featured</loc></url>
   <url><loc>https://dbw-news.com/donate</loc></url>
@@ -9,7 +10,9 @@
   <url><loc>https://dbw-news.com/letters</loc></url>
   <url><loc>https://dbw-news.com/magazine</loc></url>
   <url><loc>https://dbw-news.com/past-issues</loc></url>
+  <url><loc>https://dbw-news.com/privacy</loc></url>
   <url><loc>https://dbw-news.com/she-showed-up</loc></url>
+  <url><loc>https://dbw-news.com/standards</loc></url>
   <url><loc>https://dbw-news.com/today-in-history</loc></url>
   <url><loc>https://dbw-news.com/write-for-us</loc></url>
 </urlset>
