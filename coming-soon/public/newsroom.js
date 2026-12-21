@@ -101,7 +101,7 @@
   });
 
   var TABS = [
-    ["articles", "Articles"], ["edit", "Write"], ["series", "Series"], ["issues", "Issues & themes", true], ["history", "Today in History", true], ["home", "Home page", true], ["topics", "Topics", true],
+    ["articles", "Articles"], ["edit", "Write"], ["series", "Series"], ["issues", "Issues & themes", true], ["future", "Future issues", true], ["history", "Today in History", true], ["home", "Home page", true], ["topics", "Topics", true],
     ["volunteer", "Volunteer", true], ["staff", "Staff", "admin"], ["account", "My account"],
   ];
   function start(d) {
@@ -133,7 +133,7 @@
     route.last = location.hash || "#articles";
     $$("[data-tab]").forEach(function (a) { a.toggleAttribute("aria-current", a.getAttribute("data-tab") === parts[0]); });
     var view = $("[data-view]"); view.textContent = "";
-    var fn = { articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewArticles;
+    var fn = { articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, future: viewFuture, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewArticles;
     fn(view, parts[1]);
   }
 
@@ -1049,6 +1049,69 @@
   }
 
   /* ---------- Issues & themes ---------- */
+  /* ---------- future issues (home page and Magazine page on dbw-news.com) ---------- */
+  function viewFuture(view) {
+    view.appendChild(h("h1", { text: "Future issues" }));
+    view.appendChild(h("p", { class: "note", text: "The issues coming next, shown under the current issue on the dbw-news.com home page and Magazine page, in this order. Upload each cover, then Save. Changes reach the live site within about a minute. When an issue comes out, remove it here." }));
+    var list = [], box = h("div"), saveBtn;
+    var LIVE = "https://dbw-news.com";
+    var src = function (c) { return /^\/covers\//.test(c || "") ? LIVE + c : c; }; // shipped covers live on the main site
+    function postFile(file) {
+      var fd = new FormData(); fd.append("file", file);
+      return fetch("/api/future-issues", { method: "POST", headers: { "x-dbw": "1" }, body: fd, credentials: "same-origin" })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || "Upload failed."); return d; }); });
+    }
+    function draw() {
+      box.textContent = "";
+      if (!list.length) box.appendChild(h("p", { class: "note", text: "No future issues. The section is hidden on the site until you add one." }));
+      list.forEach(function (x, i) {
+        var inp = function (k, label, attrs, area, hint) {
+          var el = area ? h("textarea", { rows: 4, text: x[k] == null ? "" : String(x[k]) }) : h("input", Object.assign({ value: x[k] == null ? "" : String(x[k]) }, attrs || {}));
+          el.addEventListener("input", function () { x[k] = el.value; dirty = true; if (k === "month" || k === "title") legend.textContent = label0(); });
+          return field(label, el, hint);
+        };
+        var label0 = function () { return (monthName(x.month) || "New issue") + (x.title ? " \u00b7 " + x.title : ""); };
+        var legend = h("legend", { text: label0() });
+        var pic = h("div", { class: "nr__cover" }, x.cover ? [h("img", { src: src(x.cover), alt: "" })] : [h("p", { class: "fine", text: "No cover yet" })]);
+        var file = h("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
+        file.addEventListener("change", function () {
+          var f = file.files[0]; if (!f) return; file.value = "";
+          toast("Uploading the cover\u2026");
+          shrink(f, 1600).then(postFile).then(function (d) { x.cover = d.cover; dirty = true; draw(); toast("Cover uploaded. Save to put it on the site."); })
+            .catch(function (e) { toast(e.message, true); });
+        });
+        box.appendChild(h("fieldset", { class: "nr__doc nr__future" }, [legend,
+          h("div", { class: "nr__futurerow" }, [pic, h("div", {}, [
+            field(x.cover ? "Replace the cover" : "Upload the cover", file, "JPG, PNG or WebP. Large images are resized for the web."),
+            h("div", { class: "row2" }, [inp("month", "Month", { type: "month" }), inp("issue", "Issue number", { type: "number", min: "1", max: "999", inputmode: "numeric" })]),
+          ])]),
+          inp("title", "Title"), inp("about", "Description", null, true), inp("alt", "Cover description for blind readers (optional)", null, false, "Left empty, the site uses the month, issue number and title."),
+          h("div", { class: "nr__actions" }, [
+            i > 0 ? h("button", { type: "button", class: "linkbtn", text: "Move up", onclick: function () { var t = list[i - 1]; list[i - 1] = x; list[i] = t; dirty = true; draw(); } }) : null,
+            h("button", { type: "button", class: "linkbtn linkbtn--red", text: "Remove", onclick: function () { if (confirm("Remove " + label0() + " from Future issues?")) { list.splice(i, 1); dirty = true; draw(); } } }),
+          ])]));
+      });
+    }
+    function add() {
+      var last = list.map(function (x) { return x.month; }).sort().pop() || new Date().toISOString().slice(0, 7);
+      var y = +last.slice(0, 4), m = +last.slice(5) + 1; if (m > 12) { m = 1; y++; }
+      var n = list.reduce(function (a, x) { return Math.max(a, +x.issue || 0); }, 0);
+      list.push({ month: y + "-" + ("0" + m).slice(-2), issue: n ? n + 1 : "", title: "", about: "", cover: "", alt: "" }); dirty = true; draw();
+    }
+    function save() {
+      saveBtn.disabled = true;
+      api("/api/future-issues", { action: "save", issues: list }).then(function (d) {
+        list = d.issues.map(function (x) { return Object.assign({}, x); }); dirty = false; draw(); toast("Saved. The site shows it within about a minute.");
+      }).catch(function (e) { toast(e.message, true); }).then(function () { saveBtn.disabled = false; });
+    }
+    saveBtn = h("button", { type: "button", class: "btn", text: "Save the future issues", onclick: save });
+    view.appendChild(h("div", { class: "nr__actions" }, [saveBtn, h("button", { type: "button", class: "btn btn--ink", text: "Add an issue", onclick: add })]));
+    view.appendChild(box);
+    box.appendChild(h("p", { class: "note", text: "Loading\u2026" }));
+    api("/api/future-issues", { action: "list" }).then(function (d) { list = d.issues.map(function (x) { return Object.assign({}, x); }); draw(); })
+      .catch(function (e) { box.textContent = ""; box.appendChild(h("p", { class: "nr__bad", text: "The future issues could not load: " + e.message })); });
+  }
+
   function viewIssues(view) {
     view.appendChild(h("h1", { text: "Issues & themes" }));
     view.appendChild(h("p", { class: "note", text: "One issue per month, with its theme. Every article's Issue drop-down lists these. The title and subtitle can show on published articles (\u201cFrom the January 2027 issue: Who Taught You?\u201d); the private notes never do." }));
