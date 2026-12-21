@@ -2,15 +2,18 @@
 //   GET                    the entries readers may see, newest first
 //   POST (form)            action=save | remove | list (the desk's view, scheduled days included)
 //                          Allowed with the desk passcode, or a newsroom login (editor or administrator).
-import { store as storeFor, staff, CAN } from "../lib/core.mjs";
-import { publicEntries, allEntries, saveEntry, removeEntry, passcodeOk } from "../lib/history.mjs";
+import { getStore } from "@netlify/blobs";
+import { store as storeFor, staff, CAN, deployContext } from "../lib/core.mjs";
+import { publicEntries, allEntries, saveEntry, removeEntry, passcodeOk, adoptPreviewEntries } from "../lib/history.mjs";
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...extra } });
 
 export default async (req, context) => {
-  // On the live site this is the "history" store; previews get their own copy.
-  const store = storeFor("history", context);
+  // Today in History always uses the live site's list, from every copy of the newsroom:
+  // what the desk schedules is meant for readers on its day.
+  const store = getStore({ name: "history", consistency: "strong" });
+  if (deployContext(context) !== "production") await adoptPreviewEntries(store, getStore({ name: "history-preview", consistency: "strong" }));
 
   if (req.method === "GET") {
     return json({ entries: await publicEntries(store) }, 200, { "cache-control": "public, max-age=60" });

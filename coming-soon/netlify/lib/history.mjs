@@ -110,3 +110,28 @@ export async function removeEntry(store, date) {
   await store.delete("images/" + date);
   return { ok: true };
 }
+
+/**
+ * One time: entries posted from a preview copy of the newsroom (before Today in History
+ * was wired to the live list) are moved into the live list. A date already on the live
+ * site keeps whichever version was saved last. Runs once, then never again.
+ */
+export async function adoptPreviewEntries(live, preview) {
+  if (await live.get("meta/adopted-preview", { type: "json" })) return { skipped: true };
+  const { blobs } = await preview.list({ prefix: "entries/" });
+  const moved = [];
+  for (const b of blobs) {
+    const e = await preview.get(b.key, { type: "json" });
+    if (!e || !isDate(e.date)) continue;
+    const mine = await live.get(b.key, { type: "json" });
+    if (mine && (mine.updated || "") >= (e.updated || "")) continue;
+    if (!e.removed) {
+      const img = await preview.getWithMetadata("images/" + e.date, { type: "arrayBuffer" });
+      if (img) await live.set("images/" + e.date, img.data, { metadata: img.metadata || {} });
+    }
+    await live.setJSON(b.key, e);
+    moved.push(e.date);
+  }
+  await live.setJSON("meta/adopted-preview", { at: new Date().toISOString(), moved });
+  return { moved };
+}
