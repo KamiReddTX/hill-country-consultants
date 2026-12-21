@@ -42,6 +42,28 @@ PAST_ISSUES = [
 ]
 
 
+# Issues still to come, shown on the home page under the current issue. To add one,
+# save its cover as public/covers/YYYY-MM.jpg and add a line here; to move an issue
+# into Past issues once it is out, take its line out of this list.
+FUTURE_ISSUES = [
+    ("2027-02", 9, "February 2027", "The Heart of Her",
+     "The Heart of Her examines the state of Black women\u2019s health in America. Featuring cardiologist Dr. Keionna D. Grant, we explore healthcare disparities, medical history and women\u2019s wellness. This issue puts our health at the center of the conversation."),
+    ("2027-03", 10, "March 2027", "The Power of Her: Then. Now. Next.",
+     "The Power of Her: Then. Now. Next. celebrates 88 Black women shaping Georgia\u2019s future. Featuring Keisha Lance Bottoms, we explore Black women\u2019s political leadership from Clayton County to statewide office. We also honor trailblazers in business, culture, education, and sports."),
+]
+
+
+def future_issues() -> str:
+    cards = []
+    for ym, no, month, title, about in FUTURE_ISSUES:
+        cards.append(
+            '<li class="issue"><div class="issue__cover"><img src="covers/{ym}.jpg" alt="Cover of DBW News, {month}, Issue #{no}: {t}" width="900" height="1174" loading="lazy"></div>'
+            '<div class="issue__when">{month} &middot; Issue #{no}</div>'
+            '<h3 class="issue__title">{t}</h3>'
+            '<p class="issue__about">{about}</p></li>'.format(ym=ym, month=month, no=no, t=html.escape(title), about=html.escape(about)))
+    return '<ul class="issues issues--future">' + "".join(cards) + "</ul>"
+
+
 def past_issues() -> str:
     cards = []
     for ym, no, month, title, featured, edition in reversed(PAST_ISSUES):
@@ -217,6 +239,7 @@ def build(src: pathlib.Path) -> None:
     body = body.replace("<!--GIVE-BUTTONS-->", give_buttons())
     # The apps show in the gift box until Stripe is connected, then move down here.
     body = body.replace("<!--OTHER-WAYS-->", other_ways() if "give-soon" not in give_buttons() else "")
+    body = body.replace("<!--FUTURE-ISSUES-->", future_issues())
     body = body.replace("<!--PAST-ISSUES-->", past_issues())
     body = body.replace("<!--PAST-ISSUES-STRIP-->", past_issues_strip())
     out += body.rstrip() + "\n\n" + FOOT
