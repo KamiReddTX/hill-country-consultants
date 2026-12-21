@@ -12,9 +12,19 @@ Netlify does not run this; the built pages in public/ are what it serves.
 """
 import html
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).parent
-SITE = "https://www.dbw-news.com"
+# The site's one address. www.dbw-news.com redirects here, so canonical tags,
+# social previews and the sitemap all use the bare domain.
+SITE = "https://dbw-news.com"
+
+# The Founding Donor campaign on Givebutter: the Give Online buttons go here.
+GIVE_ONLINE = "https://givebutter.com/c/dbw-media-founding-donors"
+
+# Pages that are drafts awaiting approval: built with a review banner, kept out of
+# search engines and the sitemap. Remove a page from this set once its copy is approved.
+DRAFTS = {"about.html", "standards.html", "privacy.html"}
 
 # Stripe Payment Links for donations (Stripe dashboard > Payment Links,
 # "Customers choose what to pay"). Paste each link between the quotes and run
@@ -49,7 +59,7 @@ FUTURE_ISSUES = [
     ("2027-02", 9, "February 2027", "The Heart of Her",
      "The Heart of Her examines the state of Black women\u2019s health in America. Featuring cardiologist Dr. Keionna D. Grant, we explore healthcare disparities, medical history and women\u2019s wellness. This issue puts our health at the center of the conversation."),
     ("2027-03", 10, "March 2027", "The Power of Her: Then. Now. Next.",
-     "The Power of Her: Then. Now. Next. celebrates 88 Black women shaping Georgia\u2019s future. Featuring Keisha Lance Bottoms, we explore Black women\u2019s political leadership from Clayton County to statewide office. We also honor trailblazers in business, culture, education, and sports."),
+     "The Power of Her: Then. Now. Next. celebrates 88 Black women shaping Georgia\u2019s future. Featuring Governor-elect Keisha Lance Bottoms, we explore Black women\u2019s political leadership from Clayton County to statewide office. We also honor trailblazers in business, culture, education, and sports."),
 ]
 
 
@@ -75,7 +85,7 @@ def past_issues() -> str:
             cover = '<a href="{}" target="_blank" rel="noopener" aria-label="Read the {} issue">{}</a>'.format(html.escape(link, quote=True), month, cover)
             action = '<a class="btn btn--ink btn--block" href="{}" target="_blank" rel="noopener">Read the issue</a>'.format(html.escape(link, quote=True))
         else:
-            action = ""  # just the cover until its flipbook link is added
+            action = '<span class="issue__soon">Cover only</span>'  # until its flipbook link is added
         cards.append(
             '<li class="issue"><div class="issue__cover">{cover}</div>'
             '<div class="issue__when">{month} &middot; Issue #{no}</div>'
@@ -94,7 +104,7 @@ def past_issues_strip() -> str:
         ok = link.startswith("https://heyzine.com/")
         img = '<img src="covers/{}.jpg" alt="{} cover, Issue #{}: {}" width="600" height="783" loading="lazy">'.format(ym, month, no, html.escape(title))
         cover = '<a href="{}" target="_blank" rel="noopener">{}</a>'.format(html.escape(link, quote=True), img) if ok else img
-        read = '<a class="strip__read" href="{}" target="_blank" rel="noopener">Read</a>'.format(html.escape(link, quote=True)) if ok else ""
+        read = '<a class="strip__read" href="{}" target="_blank" rel="noopener">Read</a>'.format(html.escape(link, quote=True)) if ok else '<span class="strip__only">Cover only</span>'
         items.append('<li class="strip__item"><div class="strip__cover">{}</div><div class="strip__meta">{} &middot; #{}</div>{}</li>'.format(
             cover, month.replace(" 2025", ""), no, read))
     return '<ul class="strip">' + "".join(items) + "</ul>"
@@ -133,20 +143,44 @@ def give_buttons() -> str:
         links.append('<a class="btn btn--ink btn--block" href="{}" rel="noopener">Give monthly</a>'.format(html.escape(DONATE_MONTHLY, quote=True)))
     if links:
         return '<div class="give">' + "".join(links) + '</div><p class="fine">You choose the amount on the next screen, a secure Stripe checkout.</p>'
+    if GIVE_ONLINE.startswith("https://givebutter.com/"):
+        return ('<div class="give"><a class="btn btn--block" href="{}" rel="noopener">Give Online</a></div>'
+                '<p class="fine">You choose the amount on the next screen, the secure checkout for our Founding Donor campaign.</p>'
+                '<p class="fine">Prefer another way to give? Email <a href="mailto:info@dbw-news.com?subject=I%20would%20like%20to%20give">info@dbw-news.com</a>.</p>').format(html.escape(GIVE_ONLINE, quote=True))
     return '<div class="give-soon">' + other_ways() + '</div>'
 
+# The one-time January issue alert (Netlify form "launch-list"; each sign-up is also
+# copied to the launch-list Google Sheet). Shown on the home page and the Magazine page.
+ISSUE_ALERT = """    <div class="formbox" style="margin-top:0">
+      <h2>Get the January Issue Alert</h2>
+      <p>Leave your email and we&rsquo;ll let you know when the January print and digital editions are available. This is a one-time alert, not a newsletter subscription.</p>
+      <form name="launch-list" method="POST" data-netlify="true" netlify-honeypot="company" data-dbw-form data-done="launch-done" novalidate>
+        <input type="hidden" name="form-name" value="launch-list">
+        <input type="hidden" name="subject" value="New DBW News sign-up">
+        <label class="hp" aria-hidden="true">Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label>
+        <label class="field"><span>Your first name (optional)</span><input type="text" name="name" autocomplete="given-name" maxlength="80"></label>
+        <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required maxlength="200"></label>
+        <p class="err" data-err role="alert" tabindex="-1" hidden></p>
+        <button type="submit" class="btn btn--block">Email Me at Launch</button>
+        <p class="fine">We use your name and email only for this alert, never share or sell them, and you can ask us to delete it at any time: <a href="mailto:info@dbw-news.com">info@dbw-news.com</a>. <a href="privacy.html">Privacy notice</a>.</p>
+      </form>
+      <div class="done" id="launch-done" role="status" hidden tabindex="-1"><strong>Thank you.</strong> You&rsquo;re on the list. We&rsquo;ll email you once, when the January issue is available.</div>
+    </div>
+"""
+
+# The menu: four choices, plus the Support DBW button. "Latest Stories" goes first
+# once approved full articles are published on the site.
 NAV = [
-    ("home", "index.html", "Home"),
-    ("today-in-history", "today-in-history.html", "Today in History"),
-    ("past-issues", "past-issues.html", "Past Issues"),
-    ("her-flowers", "her-flowers.html", "Her Flowers"),
-    ("she-showed-up", "she-showed-up.html", "She Showed Up"),
-    ("be-featured", "be-featured.html", "Be Featured"),
-    ("letters", "letters.html", "DBW Letters"),
-    ("write-for-us", "write-for-us.html", "Write for Us"),
-    ("advertise", "advertise.html", "Advertise"),
-    ("donate", "donate.html", "Donate"),
+    ("magazine", "magazine.html", "Magazine"),
+    ("today-in-history", "today-in-history.html", "Black Women&rsquo;s History"),
+    ("involved", "get-involved.html", "Get Involved"),
+    ("about", "about.html", "About"),
 ]
+# Which menu item is highlighted on each page.
+NAV_GROUP = {
+    "past-issues": "magazine", "her-flowers": "involved", "she-showed-up": "involved", "be-featured": "involved",
+    "letters": "involved", "write-for-us": "involved", "advertise": "involved", "standards": "about", "privacy": "about",
+}
 
 HEAD = """<!DOCTYPE html>
 <html lang="en">
@@ -160,7 +194,8 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:site_name" content="DBW News">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
-<meta property="og:image" content="{site}/dbw-news-seal-512.png">
+<meta property="og:url" content="{canonical}">
+<meta property="og:image" content="{image}">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="dbw-news-seal-64.png">
 <link rel="apple-touch-icon" href="dbw-news-seal-512.png">
@@ -175,7 +210,7 @@ HEAD = """<!DOCTYPE html>
 
 BAR = """<header class="bar dark">
   <div class="bar__in bar__in--three">
-    <a class="bar__give" href="donate.html">Donate</a>
+    <a class="bar__give" href="donate.html">Support DBW</a>
     <a class="bar__brand" href="index.html"><img src="dbw-news-seal-64.png" alt="" width="36" height="36">DBW News</a>
     <details class="menu">
       <summary class="menu__btn"><span class="menu__icon" aria-hidden="true"></span>Menu</summary>
@@ -189,27 +224,37 @@ BAR = """<header class="bar dark">
 FOOT = """<footer class="dark">
   <div class="foot">
     <strong>DBW News</strong>
+    <nav class="foot__links" aria-label="About DBW News">
+      <a href="about.html">About</a>
+      <a href="standards.html">Our Standards</a>
+      <a href="standards.html#corrections">Corrections</a>
+      <a href="about.html#funding">How We&rsquo;re Funded</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="about.html#contact">Contact</a>
+      <a href="donate.html">Support DBW</a>
+    </nav>
     <nav class="foot__links" aria-label="Get involved">
       <a href="her-flowers.html">Her Flowers</a>
       <a href="she-showed-up.html">She Showed Up</a>
       <a href="be-featured.html">Be featured</a>
       <a href="letters.html">DBW Letters</a>
       <a href="write-for-us.html">Write for us</a>
+      <a href="get-involved.html#host">Host free copies</a>
       <a href="advertise.html">Advertise</a>
-      <a href="donate.html">Donate</a>
     </nav>
-    <nav class="foot__links foot__links--social" aria-label="Listen and follow">
+    <nav class="foot__links foot__links--social" aria-label="Read, listen and follow">
       <a href="today-in-history.html">Today in Black Women&rsquo;s History</a>
+      <a href="magazine.html">Magazine</a>
       <a href="past-issues.html">Past issues</a>
-      <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Past articles</a>
+      <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Legacy article archive</a>
+      <a href="https://dbwmedia.substack.com/" rel="noopener">Substack</a>
       <a href="https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph" rel="noopener">Podcast on Spotify</a>
-      <a href="https://podcasts.apple.com/us/podcast/dear-black-woman/id1775101234" rel="noopener">Apple Podcasts</a>
-      <a href="https://www.youtube.com/@DearBlackWomanMedia" rel="noopener">YouTube</a>
+      <a href="https://www.youtube.com/@documentingblackwomanhood" rel="noopener">YouTube</a>
       <a href="https://www.instagram.com/dbwnews" rel="noopener">Instagram @dbwnews</a>
     </nav>
     Dynamic Black Women Media, Inc. (formerly Dear Black Woman Media, Inc.) is a 501(c)(3) public charity (509(a)(2)). Contributions are tax-deductible to the extent allowed by law. EIN: 33-3726585. Published by Redd Ladys Chronicles Publishing &amp; Production.
     <div class="foot__row">
-      <span><a href="mailto:info@dbw-news.com">info@dbw-news.com</a> &middot; (470) 236-1755</span>
+      <span><a href="mailto:info@dbw-news.com">info@dbw-news.com</a> &middot; <a href="tel:+14702361755">(470) 236-1755</a></span>
     </div>
   </div>
 </footer>
@@ -222,14 +267,17 @@ def build(src: pathlib.Path) -> None:
     meta = dict(line.split(": ", 1) for line in head.splitlines())
     name = src.name
     canonical = SITE + "/" + ("" if name == "index.html" else name.replace(".html", ""))
+    if name in DRAFTS:
+        meta["robots"] = "noindex"
     out = HEAD.format(
         title=html.escape(meta["title"], quote=True),
         description=html.escape(meta["description"], quote=True),
         canonical=canonical,
-        site=SITE,
+        image=SITE + "/" + meta.get("image", "dbw-news-seal-512.png"),
         robots=('\n<meta name="robots" content="{}">'.format(html.escape(meta["robots"], quote=True)) if meta.get("robots") else ""),
     )
     nav = meta.get("nav", name.replace(".html", ""))
+    nav = NAV_GROUP.get(nav, nav)
     if nav != "hero":
         links = "".join(
             '<a href="{}"{}>{}</a>'.format(href, ' aria-current="page"' if key == nav else "", label)
@@ -239,9 +287,14 @@ def build(src: pathlib.Path) -> None:
     body = body.replace("<!--GIVE-BUTTONS-->", give_buttons())
     # The apps show in the gift box until Stripe is connected, then move down here.
     body = body.replace("<!--OTHER-WAYS-->", other_ways() if "give-soon" not in give_buttons() else "")
+    body = body.replace("<!--GIVE-ONLINE-->", html.escape(GIVE_ONLINE, quote=True))
+    body = body.replace("<!--ISSUE-ALERT-->", ISSUE_ALERT.rstrip("\n"))
     body = body.replace("<!--FUTURE-ISSUES-->", future_issues())
     body = body.replace("<!--PAST-ISSUES-->", past_issues())
     body = body.replace("<!--PAST-ISSUES-STRIP-->", past_issues_strip())
+    if name in DRAFTS:
+        body = ('<div class="draft" role="note"><strong>Draft for review.</strong> This page is not approved for publication. '
+                'Items marked &ldquo;Decision needed&rdquo; are open questions for DBW.</div>\n') + body
     out += body.rstrip() + "\n\n" + FOOT
     uses_form = "data-dbw-form" in body
     if uses_form:
@@ -251,10 +304,31 @@ def build(src: pathlib.Path) -> None:
     if 'id="desk"' in body:
         out += '<script src="desk.js"></script>\n'
     out += "</body>\n</html>\n"
+    if name == "404.html":
+        # Served at any missing address, however deep: every link and file must be site-absolute.
+        out = re.sub(r'(href|src)="(?![a-z]+:|#|/)', r'\1="/', out)
     (ROOT / "public" / name).write_text(out, encoding="utf-8")
     print("built", name)
 
 
+# Kept out of the sitemap: private, draft or error pages.
+NOT_IN_SITEMAP = {"history-desk.html", "404.html"}
+
+
+def sitemap(pages) -> None:
+    urls = []
+    for p in pages:
+        if p.name in NOT_IN_SITEMAP or p.name in DRAFTS:
+            continue
+        urls.append("  <url><loc>{}/{}</loc></url>".format(SITE, "" if p.name == "index.html" else p.name.replace(".html", "")))
+    (ROOT / "public" / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n", encoding="utf-8")
+    (ROOT / "public" / "robots.txt").write_text("User-agent: *\nAllow: /\n\nSitemap: {}/sitemap.xml\n".format(SITE), encoding="utf-8")
+    print("built sitemap.xml, robots.txt")
+
+
 if __name__ == "__main__":
-    for page in sorted((ROOT / "pages").glob("*.html")):
+    pages = sorted((ROOT / "pages").glob("*.html"))
+    for page in pages:
         build(page)
+    sitemap(pages)

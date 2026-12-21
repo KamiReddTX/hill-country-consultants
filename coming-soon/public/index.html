@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#14110F">
 <title>DBW News · Documenting Black Womanhood · Coming January 2027</title>
-<meta name="description" content="DBW News, published by Dynamic Black Women Media, relaunches in January 2027. Join the launch list, send a woman her flowers, nominate a community hero, be featured, write to us, or advertise.">
-<link rel="canonical" href="https://www.dbw-news.com/">
+<meta name="description" content="DBW News is a reader-funded nonprofit newsroom and magazine documenting Black womanhood. Read Today in Black Women&#x27;s History and explore the January 2027 print relaunch issue, Who Taught You?">
+<link rel="canonical" href="https://dbw-news.com/">
 <meta property="og:site_name" content="DBW News">
 <meta property="og:title" content="DBW News · Documenting Black Womanhood · Coming January 2027">
-<meta property="og:description" content="DBW News, published by Dynamic Black Women Media, relaunches in January 2027. Join the launch list, send a woman her flowers, nominate a community hero, be featured, write to us, or advertise.">
-<meta property="og:image" content="https://www.dbw-news.com/dbw-news-seal-512.png">
+<meta property="og:description" content="DBW News is a reader-funded nonprofit newsroom and magazine documenting Black womanhood. Read Today in Black Women&#x27;s History and explore the January 2027 print relaunch issue, Who Taught You?">
+<meta property="og:url" content="https://dbw-news.com/">
+<meta property="og:image" content="https://dbw-news.com/covers/2027-01-who-taught-you.jpg">
 <meta name="twitter:card" content="summary">
 <link rel="icon" type="image/png" href="dbw-news-seal-64.png">
 <link rel="apple-touch-icon" href="dbw-news-seal-512.png">
@@ -23,14 +24,14 @@
 <a class="skip" href="#main">Skip to the page</a>
 <header class="bar dark">
   <div class="bar__in bar__in--three">
-    <a class="bar__give" href="donate.html">Donate</a>
+    <a class="bar__give" href="donate.html">Support DBW</a>
     <a class="bar__brand" href="index.html"><img src="dbw-news-seal-64.png" alt="" width="36" height="36">DBW News</a>
     <details class="menu">
       <summary class="menu__btn"><span class="menu__icon" aria-hidden="true"></span>Menu</summary>
-      <nav class="menu__list" aria-label="Site menu"><a href="index.html" aria-current="page">Home</a><a href="today-in-history.html">Today in History</a><a href="past-issues.html">Past Issues</a><a href="her-flowers.html">Her Flowers</a><a href="she-showed-up.html">She Showed Up</a><a href="be-featured.html">Be Featured</a><a href="letters.html">DBW Letters</a><a href="write-for-us.html">Write for Us</a><a href="advertise.html">Advertise</a><a href="donate.html">Donate</a></nav>
+      <nav class="menu__list" aria-label="Site menu"><a href="magazine.html">Magazine</a><a href="today-in-history.html">Black Women&rsquo;s History</a><a href="get-involved.html">Get Involved</a><a href="about.html">About</a></nav>
     </details>
   </div>
-  <nav class="tabs" aria-label="Site"><a href="index.html" aria-current="page">Home</a><a href="today-in-history.html">Today in History</a><a href="past-issues.html">Past Issues</a><a href="her-flowers.html">Her Flowers</a><a href="she-showed-up.html">She Showed Up</a><a href="be-featured.html">Be Featured</a><a href="letters.html">DBW Letters</a><a href="write-for-us.html">Write for Us</a><a href="advertise.html">Advertise</a><a href="donate.html">Donate</a></nav>
+  <nav class="tabs" aria-label="Site"><a href="magazine.html">Magazine</a><a href="today-in-history.html">Black Women&rsquo;s History</a><a href="get-involved.html">Get Involved</a><a href="about.html">About</a></nav>
 </header>
 <header class="hero dark">
   <div class="hero__in">
@@ -39,12 +40,24 @@
       <div class="kicker">Coming January 2027</div>
       <h1>DBW News</h1>
       <div class="tag">Documenting Black Womanhood</div>
-      <p class="lede">A reader-funded nonprofit newsroom and magazine for and about Black women: investigations, profiles, money, health, culture and the letters you write to us. The new DBW News arrives in January, in print and online.</p>
+      <p class="lede">DBW News is a reader-funded nonprofit newsroom. We report on the decisions shaping Black women&rsquo;s lives, document our history, and share what our communities can use.</p>
+      <div class="hero__go">
+        <a class="btn" href="today-in-history.html">Read Today in Black Women&rsquo;s History</a>
+        <a class="btn btn--line btn--light" href="magazine.html">Explore the January Issue</a>
+      </div>
     </div>
   </div>
 </header>
 
 <main id="main">
+  <section class="sec sec--lead" id="today-history" aria-labelledby="th-title" data-history="latest" hidden>
+    <div class="sec__head">
+      <h2 id="th-title">Today in Black Women&rsquo;s History</h2>
+      <a class="go" href="today-in-history.html">See every day</a>
+    </div>
+    <div data-history-list></div>
+  </section>
+
   <section class="first" aria-labelledby="first-title">
     <div>
       <div class="label">The January 2027 Relaunch Issue</div>
@@ -55,62 +68,54 @@
       <div class="when">January 2027 | The Print Relaunch Issue</div>
     </div>
 
-    <div class="formbox" style="margin-top:0">
-      <h2>Be the first to know</h2>
-      <p>Leave your email and we will write once, the day the new site opens. Nothing else.</p>
+        <div class="formbox" style="margin-top:0">
+      <h2>Get the January Issue Alert</h2>
+      <p>Leave your email and we&rsquo;ll let you know when the January print and digital editions are available. This is a one-time alert, not a newsletter subscription.</p>
       <form name="launch-list" method="POST" data-netlify="true" netlify-honeypot="company" data-dbw-form data-done="launch-done" novalidate>
         <input type="hidden" name="form-name" value="launch-list">
         <input type="hidden" name="subject" value="New DBW News sign-up">
         <label class="hp" aria-hidden="true">Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label>
         <label class="field"><span>Your first name (optional)</span><input type="text" name="name" autocomplete="given-name" maxlength="80"></label>
         <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required maxlength="200"></label>
-        <label class="field"><span>Phone (optional)</span><input type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="30"></label>
-        <label class="check"><input type="checkbox" name="interest" value="writing"><span>I would like to write for DBW News, or be featured.</span></label>
         <p class="err" data-err role="alert" tabindex="-1" hidden></p>
-        <button type="submit" class="btn btn--block">Tell me when it opens</button>
-        <p class="fine">We use your details only for this, never share or sell them, and you can ask us to delete them at any time: <a href="mailto:info@dbw-news.com">info@dbw-news.com</a>.</p>
+        <button type="submit" class="btn btn--block">Email Me at Launch</button>
+        <p class="fine">We use your name and email only for this alert, never share or sell them, and you can ask us to delete it at any time: <a href="mailto:info@dbw-news.com">info@dbw-news.com</a>. <a href="privacy.html">Privacy notice</a>.</p>
       </form>
-      <div class="done" id="launch-done" role="status" hidden tabindex="-1"><strong>Thank you.</strong> You are on the list, and we will write the day the new site opens.</div>
+      <div class="done" id="launch-done" role="status" hidden tabindex="-1"><strong>Thank you.</strong> You&rsquo;re on the list. We&rsquo;ll email you once, when the January issue is available.</div>
     </div>
   </section>
 
   <section class="sec" id="future-issues" aria-labelledby="fi-title">
     <h2 id="fi-title">Future issues</h2>
     <p>Coming next from DBW News.</p>
-    <ul class="issues issues--future"><li class="issue"><div class="issue__cover"><img src="covers/2027-02.jpg" alt="Cover of DBW News, February 2027, Issue #9: The Heart of Her" width="900" height="1174" loading="lazy"></div><div class="issue__when">February 2027 &middot; Issue #9</div><h3 class="issue__title">The Heart of Her</h3><p class="issue__about">The Heart of Her examines the state of Black women’s health in America. Featuring cardiologist Dr. Keionna D. Grant, we explore healthcare disparities, medical history and women’s wellness. This issue puts our health at the center of the conversation.</p></li><li class="issue"><div class="issue__cover"><img src="covers/2027-03.jpg" alt="Cover of DBW News, March 2027, Issue #10: The Power of Her: Then. Now. Next." width="900" height="1174" loading="lazy"></div><div class="issue__when">March 2027 &middot; Issue #10</div><h3 class="issue__title">The Power of Her: Then. Now. Next.</h3><p class="issue__about">The Power of Her: Then. Now. Next. celebrates 88 Black women shaping Georgia’s future. Featuring Keisha Lance Bottoms, we explore Black women’s political leadership from Clayton County to statewide office. We also honor trailblazers in business, culture, education, and sports.</p></li></ul>
+    <ul class="issues issues--future"><li class="issue"><div class="issue__cover"><img src="covers/2027-02.jpg" alt="Cover of DBW News, February 2027, Issue #9: The Heart of Her" width="900" height="1174" loading="lazy"></div><div class="issue__when">February 2027 &middot; Issue #9</div><h3 class="issue__title">The Heart of Her</h3><p class="issue__about">The Heart of Her examines the state of Black women’s health in America. Featuring cardiologist Dr. Keionna D. Grant, we explore healthcare disparities, medical history and women’s wellness. This issue puts our health at the center of the conversation.</p></li><li class="issue"><div class="issue__cover"><img src="covers/2027-03.jpg" alt="Cover of DBW News, March 2027, Issue #10: The Power of Her: Then. Now. Next." width="900" height="1174" loading="lazy"></div><div class="issue__when">March 2027 &middot; Issue #10</div><h3 class="issue__title">The Power of Her: Then. Now. Next.</h3><p class="issue__about">The Power of Her: Then. Now. Next. celebrates 88 Black women shaping Georgia’s future. Featuring Governor-elect Keisha Lance Bottoms, we explore Black women’s political leadership from Clayton County to statewide office. We also honor trailblazers in business, culture, education, and sports.</p></li></ul>
   </section>
 
-  <section class="sec" id="today-history" aria-labelledby="th-title" data-history="latest" hidden>
-    <div class="sec__head">
-      <h2 id="th-title">Today in Black Women&rsquo;s History</h2>
-      <a class="go" href="today-in-history.html">See every day</a>
-    </div>
-    <div data-history-list></div>
-  </section>
 
   <section class="sec" id="past-issues" aria-labelledby="pi-title">
     <div class="sec__head">
       <h2 id="pi-title">Past issues</h2>
       <a class="go" href="past-issues.html">See all past issues</a>
     </div>
-    <p>The magazine, January to June 2025, published as Dear Black Woman. Tap a cover to read it.</p>
-    <ul class="strip"><li class="strip__item"><div class="strip__cover"><img src="covers/2025-06.jpg" alt="June 2025 cover, Issue #6: The Architect of Fortitude: The Unbreakable Spirit" width="600" height="783" loading="lazy"></div><div class="strip__meta">June &middot; #6</div></li><li class="strip__item"><div class="strip__cover"><img src="covers/2025-05.jpg" alt="May 2025 cover, Issue #5: A Mother&#x27;s Legacy of Leadership and Love" width="600" height="783" loading="lazy"></div><div class="strip__meta">May &middot; #5</div></li><li class="strip__item"><div class="strip__cover"><a href="https://heyzine.com/flip-book/621f1be39a.html" target="_blank" rel="noopener"><img src="covers/2025-04.jpg" alt="April 2025 cover, Issue #4: Publishing Conscious Dreams" width="600" height="783" loading="lazy"></a></div><div class="strip__meta">April &middot; #4</div><a class="strip__read" href="https://heyzine.com/flip-book/621f1be39a.html" target="_blank" rel="noopener">Read</a></li><li class="strip__item"><div class="strip__cover"><a href="https://heyzine.com/flip-book/5ec4510182.html" target="_blank" rel="noopener"><img src="covers/2025-03.jpg" alt="March 2025 cover, Issue #3: WorxK Solutions" width="600" height="783" loading="lazy"></a></div><div class="strip__meta">March &middot; #3</div><a class="strip__read" href="https://heyzine.com/flip-book/5ec4510182.html" target="_blank" rel="noopener">Read</a></li><li class="strip__item"><div class="strip__cover"><a href="https://heyzine.com/flip-book/e92d3ae509.html" target="_blank" rel="noopener"><img src="covers/2025-02.jpg" alt="February 2025 cover, Issue #2: I See My Baby Inc." width="600" height="783" loading="lazy"></a></div><div class="strip__meta">February &middot; #2</div><a class="strip__read" href="https://heyzine.com/flip-book/e92d3ae509.html" target="_blank" rel="noopener">Read</a></li><li class="strip__item"><div class="strip__cover"><img src="covers/2025-01.jpg" alt="January 2025 cover, Issue #1: Turning Purpose to Profit" width="600" height="783" loading="lazy"></div><div class="strip__meta">January &middot; #1</div></li></ul>
+    <p>Browse the first six issues of Dear Black Woman. Open any issue marked &ldquo;Read,&rdquo; or view its cover if a flipbook isn&rsquo;t available yet.</p>
+    <ul class="strip"><li class="strip__item"><div class="strip__cover"><img src="covers/2025-06.jpg" alt="June 2025 cover, Issue #6: The Architect of Fortitude: The Unbreakable Spirit" width="600" height="783" loading="lazy"></div><div class="strip__meta">June &middot; #6</div><span class="strip__only">Cover only</span></li><li class="strip__item"><div class="strip__cover"><img src="covers/2025-05.jpg" alt="May 2025 cover, Issue #5: A Mother&#x27;s Legacy of Leadership and Love" width="600" height="783" loading="lazy"></div><div class="strip__meta">May &middot; #5</div><span class="strip__only">Cover only</span></li><li class="strip__item"><div class="strip__cover"><a href="https://heyzine.com/flip-book/621f1be39a.html" target="_blank" rel="noopener"><img src="covers/2025-04.jpg" alt="April 2025 cover, Issue #4: Publishing Conscious Dreams" width="600" height="783" loading="lazy"></a></div><div class="strip__meta">April &middot; #4</div><a class="strip__read" href="https://heyzine.com/flip-book/621f1be39a.html" target="_blank" rel="noopener">Read</a></li><li class="strip__item"><div class="strip__cover"><a href="https://heyzine.com/flip-book/5ec4510182.html" target="_blank" rel="noopener"><img src="covers/2025-03.jpg" alt="March 2025 cover, Issue #3: WorxK Solutions" width="600" height="783" loading="lazy"></a></div><div class="strip__meta">March &middot; #3</div><a class="strip__read" href="https://heyzine.com/flip-book/5ec4510182.html" target="_blank" rel="noopener">Read</a></li><li class="strip__item"><div class="strip__cover"><a href="https://heyzine.com/flip-book/e92d3ae509.html" target="_blank" rel="noopener"><img src="covers/2025-02.jpg" alt="February 2025 cover, Issue #2: I See My Baby Inc." width="600" height="783" loading="lazy"></a></div><div class="strip__meta">February &middot; #2</div><a class="strip__read" href="https://heyzine.com/flip-book/e92d3ae509.html" target="_blank" rel="noopener">Read</a></li><li class="strip__item"><div class="strip__cover"><img src="covers/2025-01.jpg" alt="January 2025 cover, Issue #1: Turning Purpose to Profit" width="600" height="783" loading="lazy"></div><div class="strip__meta">January &middot; #1</div><span class="strip__only">Cover only</span></li></ul>
     <ul class="tiles" style="margin-top:18px">
-      <li class="tiles__wide"><a class="tile tile--read" href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener"><span class="tile__label">From the archive &middot; Dear Black Woman</span><span class="tile__name">Read our past articles</span></a></li>
+      <li class="tiles__wide"><a class="tile tile--read" href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener"><span class="tile__label">Legacy archive &middot; Dear Black Woman</span><span class="tile__name">Read our past articles</span></a></li>
     </ul>
   </section>
 
   <section class="sec" id="get-involved" aria-labelledby="gi-title">
     <h2 id="gi-title">Get involved</h2>
-    <p>Readers can contribute as well. Each of these has its own page, open now.</p>
+    <p>Readers can contribute as well. Each of these has its own page, open now. <a href="get-involved.html">See every way to get involved</a>.</p>
     <ul class="tiles">
       <li><a class="tile" href="her-flowers.html"><span class="tile__label">Shout-outs</span><span class="tile__name">Her Flowers</span></a></li>
       <li><a class="tile" href="she-showed-up.html"><span class="tile__label">Community hero</span><span class="tile__name">She Showed Up</span></a></li>
       <li><a class="tile" href="be-featured.html"><span class="tile__label">Business women</span><span class="tile__name">Be Featured</span></a></li>
       <li><a class="tile" href="letters.html"><span class="tile__label">Letters</span><span class="tile__name">DBW Letters</span></a></li>
       <li><a class="tile" href="write-for-us.html"><span class="tile__label">Contributors</span><span class="tile__name">Write for Us</span></a></li>
+      <li><a class="tile" href="get-involved.html#host"><span class="tile__label">Businesses &amp; community spaces</span><span class="tile__name">Host Free Copies</span></a></li>
       <li><a class="tile tile--dark" href="advertise.html"><span class="tile__label">Businesses</span><span class="tile__name">Advertise</span></a></li>
-      <li class="tiles__wide"><a class="tile tile--gold" href="donate.html"><span class="tile__label">Reader-funded &middot; tax-deductible</span><span class="tile__name">Donate to DBW News</span></a></li>
+      <li class="tiles__wide"><a class="tile tile--gold" href="donate.html"><span class="tile__label">Reader-funded &middot; tax-deductible</span><span class="tile__name">Support DBW News</span></a></li>
     </ul>
   </section>
 </main>
@@ -118,27 +123,37 @@
 <footer class="dark">
   <div class="foot">
     <strong>DBW News</strong>
+    <nav class="foot__links" aria-label="About DBW News">
+      <a href="about.html">About</a>
+      <a href="standards.html">Our Standards</a>
+      <a href="standards.html#corrections">Corrections</a>
+      <a href="about.html#funding">How We&rsquo;re Funded</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="about.html#contact">Contact</a>
+      <a href="donate.html">Support DBW</a>
+    </nav>
     <nav class="foot__links" aria-label="Get involved">
       <a href="her-flowers.html">Her Flowers</a>
       <a href="she-showed-up.html">She Showed Up</a>
       <a href="be-featured.html">Be featured</a>
       <a href="letters.html">DBW Letters</a>
       <a href="write-for-us.html">Write for us</a>
+      <a href="get-involved.html#host">Host free copies</a>
       <a href="advertise.html">Advertise</a>
-      <a href="donate.html">Donate</a>
     </nav>
-    <nav class="foot__links foot__links--social" aria-label="Listen and follow">
+    <nav class="foot__links foot__links--social" aria-label="Read, listen and follow">
       <a href="today-in-history.html">Today in Black Women&rsquo;s History</a>
+      <a href="magazine.html">Magazine</a>
       <a href="past-issues.html">Past issues</a>
-      <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Past articles</a>
+      <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Legacy article archive</a>
+      <a href="https://dbwmedia.substack.com/" rel="noopener">Substack</a>
       <a href="https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph" rel="noopener">Podcast on Spotify</a>
-      <a href="https://podcasts.apple.com/us/podcast/dear-black-woman/id1775101234" rel="noopener">Apple Podcasts</a>
-      <a href="https://www.youtube.com/@DearBlackWomanMedia" rel="noopener">YouTube</a>
+      <a href="https://www.youtube.com/@documentingblackwomanhood" rel="noopener">YouTube</a>
       <a href="https://www.instagram.com/dbwnews" rel="noopener">Instagram @dbwnews</a>
     </nav>
     Dynamic Black Women Media, Inc. (formerly Dear Black Woman Media, Inc.) is a 501(c)(3) public charity (509(a)(2)). Contributions are tax-deductible to the extent allowed by law. EIN: 33-3726585. Published by Redd Ladys Chronicles Publishing &amp; Production.
     <div class="foot__row">
-      <span><a href="mailto:info@dbw-news.com">info@dbw-news.com</a> &middot; (470) 236-1755</span>
+      <span><a href="mailto:info@dbw-news.com">info@dbw-news.com</a> &middot; <a href="tel:+14702361755">(470) 236-1755</a></span>
     </div>
   </div>
 </footer>

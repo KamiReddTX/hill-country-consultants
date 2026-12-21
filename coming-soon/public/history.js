@@ -36,7 +36,8 @@
       if (para.trim()) body.appendChild(el("p", null, para.trim()));
     });
     var link = el("a", "hday__link", "Link to this day");
-    link.href = "today-in-history.html#d-" + e.date;
+    link.href = "/today-in-history#d-" + e.date; // the clean address; the old .html address still works
+    link.setAttribute("aria-label", "Link to this day: " + e.name);
     body.appendChild(link);
     art.appendChild(fig);
     art.appendChild(body);

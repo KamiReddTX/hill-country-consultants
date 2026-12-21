@@ -1,0 +1,49 @@
+title: Get Involved · DBW News
+description: Send a woman her flowers, nominate a community hero, be featured, write a letter, pitch a story, advertise, or offer your business or community space as a host for free copies of DBW Magazine.
+nav: involved
+
+<div class="head">
+  <div class="label">Readers and partners</div>
+  <h1>Get Involved</h1>
+  <p>Send a woman her flowers, nominate a community hero, write to us, pitch a story, advertise, or offer a place for free copies of the magazine. Each has its own page and its own form.</p>
+</div>
+
+<main id="main">
+  <section class="sec" aria-labelledby="readers-title">
+    <h2 id="readers-title">For readers</h2>
+    <ul class="tiles">
+      <li><a class="tile" href="her-flowers.html"><span class="tile__label">Shout-outs</span><span class="tile__name">Her Flowers</span></a></li>
+      <li><a class="tile" href="she-showed-up.html"><span class="tile__label">Community hero</span><span class="tile__name">She Showed Up</span></a></li>
+      <li><a class="tile" href="letters.html"><span class="tile__label">Letters</span><span class="tile__name">DBW Letters</span></a></li>
+      <li><a class="tile" href="write-for-us.html"><span class="tile__label">Contributors</span><span class="tile__name">Write for Us</span></a></li>
+      <li><a class="tile" href="be-featured.html"><span class="tile__label">Business women</span><span class="tile__name">Be Featured</span></a></li>
+      <li><a class="tile tile--dark" href="advertise.html"><span class="tile__label">Businesses</span><span class="tile__name">Advertise</span></a></li>
+    </ul>
+  </section>
+
+  <section class="sec" id="host" aria-labelledby="host-title">
+    <div class="formbox">
+      <h2 id="host-title">Host Free Copies</h2>
+      <p>Could your business or community space make room for a few copies of DBW Magazine? Tell us where you&rsquo;re located and how people would find the copies. We&rsquo;ll reach out as we confirm funding and delivery.</p>
+      <form name="host-interest" method="POST" data-netlify="true" netlify-honeypot="company" data-dbw-form data-done="host-done" novalidate>
+        <input type="hidden" name="form-name" value="host-interest">
+        <input type="hidden" name="subject" value="New host interest: free copies of DBW Magazine">
+        <label class="hp" aria-hidden="true">Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label>
+        <label class="field"><span>Business or space name <b class="req">*</b></span><input type="text" name="business" required maxlength="160" autocomplete="organization"></label>
+        <label class="field"><span>Location <b class="req">*</b></span><input type="text" name="location" required maxlength="200" placeholder="Street or neighborhood, city"></label>
+        <label class="field"><span>How would people find the copies?</span><input type="text" name="placement" maxlength="300" placeholder="For example, at the front counter"></label>
+        <label class="field"><span>Contact name <b class="req">*</b></span><input type="text" name="name" required maxlength="120" autocomplete="name"></label>
+        <label class="field"><span>Contact email <b class="req">*</b></span><input type="email" name="email" required maxlength="200" autocomplete="email"></label>
+        <p class="err" data-err role="alert" tabindex="-1" hidden></p>
+        <button type="submit" class="btn btn--block">Register Host Interest</button>
+        <p class="fine">We use these details only to follow up about hosting copies, never share or sell them, and you can ask us to delete them at any time: <a href="mailto:info@dbw-news.com">info@dbw-news.com</a>. <a href="privacy.html">Privacy notice</a>.</p>
+      </form>
+      <div class="done" id="host-done" role="status" hidden tabindex="-1"><strong>Thank you.</strong> We have your details and will reach out as we confirm funding and delivery.</div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="give-title">
+    <h2 id="give-title">Support the work</h2>
+    <p>DBW News is reader-funded. <a href="donate.html">Support DBW</a> to help keep the reporting open to everyone.</p>
+  </section>
+</main>
