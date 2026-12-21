@@ -25,6 +25,10 @@ GIVE_ONLINE = "https://givebutter.com/c/dbw-media-founding-donors"
 # Pages that are drafts awaiting approval: built with a review banner, kept out of
 # search engines and the sitemap. Remove a page from this set once its copy is approved.
 DRAFTS = {"about.html", "standards.html", "privacy.html"}
+# Drafts are built only for review copies (run: DBW_DRAFTS=1 python3 build.py). A normal
+# build, the one published, leaves them out and drops every link that points to them.
+import os
+INCLUDE_DRAFTS = os.environ.get("DBW_DRAFTS") == "1"
 
 # Stripe Payment Links for donations (Stripe dashboard > Payment Links,
 # "Customers choose what to pay"). Paste each link between the quotes and run
@@ -162,7 +166,7 @@ ISSUE_ALERT = """    <div class="formbox" style="margin-top:0">
         <label class="field"><span>Email</span><input type="email" name="email" autocomplete="email" required maxlength="200"></label>
         <p class="err" data-err role="alert" tabindex="-1" hidden></p>
         <button type="submit" class="btn btn--block">Email Me at Launch</button>
-        <p class="fine">We use your name and email only for this alert, never share or sell them, and you can ask us to delete it at any time: <a href="mailto:info@dbw-news.com">info@dbw-news.com</a>. <a href="privacy.html">Privacy notice</a>.</p>
+        <p class="fine">We use your name and email only for this alert, never share or sell them, and you can ask us to delete them at any time: <a href="mailto:info@dbw-news.com">info@dbw-news.com</a>. <a href="privacy.html">Privacy notice</a>.</p>
       </form>
       <div class="done" id="launch-done" role="status" hidden tabindex="-1"><strong>Thank you.</strong> You&rsquo;re on the list. We&rsquo;ll email you once, when the January issue is available.</div>
     </div>
@@ -177,6 +181,8 @@ NAV = [
     ("about", "about.html", "About"),
 ]
 # Which menu item is highlighted on each page.
+if not INCLUDE_DRAFTS:
+    NAV = [n for n in NAV if n[1] not in DRAFTS]
 NAV_GROUP = {
     "past-issues": "magazine", "her-flowers": "involved", "she-showed-up": "involved", "be-featured": "involved",
     "letters": "involved", "write-for-us": "involved", "advertise": "involved", "standards": "about", "privacy": "about",
@@ -304,6 +310,9 @@ def build(src: pathlib.Path) -> None:
     if 'id="desk"' in body:
         out += '<script src="desk.js"></script>\n'
     out += "</body>\n</html>\n"
+    if not INCLUDE_DRAFTS:
+        drafts = "|".join(re.escape(d) for d in DRAFTS)
+        out = re.sub(r'\s*<a href="(?:' + drafts + r')[^"]*">[^<]*</a>\.?', "", out)
     if name == "404.html":
         # Served at any missing address, however deep: every link and file must be site-absolute.
         out = re.sub(r'(href|src)="(?![a-z]+:|#|/)', r'\1="/', out)
@@ -329,6 +338,10 @@ def sitemap(pages) -> None:
 
 if __name__ == "__main__":
     pages = sorted((ROOT / "pages").glob("*.html"))
+    if not INCLUDE_DRAFTS:
+        for d in DRAFTS:
+            (ROOT / "public" / d).unlink(missing_ok=True)
+        pages = [p for p in pages if p.name not in DRAFTS]
     for page in pages:
         build(page)
     sitemap(pages)
