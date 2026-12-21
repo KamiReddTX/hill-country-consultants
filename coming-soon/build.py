@@ -75,7 +75,7 @@ def future_issues() -> str:
             '<div class="issue__when">{month} &middot; Issue #{no}</div>'
             '<h3 class="issue__title">{t}</h3>'
             '<p class="issue__about">{about}</p></li>'.format(ym=ym, month=month, no=no, t=html.escape(title), about=html.escape(about)))
-    return '<ul class="issues issues--future">' + "".join(cards) + "</ul>"
+    return '<ul class="issues issues--future" data-future>' + "".join(cards) + "</ul>"
 
 
 def past_issues() -> str:
@@ -305,6 +305,8 @@ def build(src: pathlib.Path) -> None:
     uses_form = "data-dbw-form" in body
     if uses_form:
         out += '<script src="form.js"></script>\n'
+    if "data-future" in body:
+        out += '<script src="future.js"></script>\n'
     if "data-history=" in body:
         out += '<script src="history.js"></script>\n'
     if 'id="desk"' in body:
