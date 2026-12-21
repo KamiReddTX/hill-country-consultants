@@ -332,3 +332,5 @@ footer { background: var(--ink); color: var(--cream); margin-top: 36px; }
 .strip__only { align-self: flex-start; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); font-weight: 600; padding: 8px 0; }
 .draft { background: #FFF4D6; border-bottom: 2px solid var(--gold); color: var(--ink); padding: 12px 20px; font-size: 14px; line-height: 1.5; text-align: center; }
 .decision { border-left: 3px solid var(--gold); background: #FFF9E8; padding: 10px 14px; font-size: 14px; }
+.foot__staff { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #8E877B; text-decoration: none; }
+.foot__staff:hover { color: var(--gold); text-decoration: underline; }

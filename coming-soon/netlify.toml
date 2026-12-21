@@ -10,3 +10,12 @@
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Staff login: dbw-news.com/staff opens the newsroom dashboard. While the newsroom
+# runs on its preview copy, this sends staff there; when it moves to the main site,
+# point it at /newsroom.html instead.
+[[redirects]]
+  from = "/staff"
+  to = "https://newsroom-preview--dbw-news-launch.netlify.app/newsroom.html"
+  status = 302
+  force = true
