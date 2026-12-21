@@ -314,9 +314,11 @@ footer { background: var(--ink); color: var(--cream); margin-top: 36px; }
 
 /* ---- home: future issues ---- */
 .issue__about { font-size: 14px; line-height: 1.55; color: var(--text-2); margin: 2px 0 0; }
-.issues--future { grid-template-columns: minmax(0, 1fr); gap: 26px; margin-top: 16px; }
-@media (max-width: 720px) {
-  .issues--future .issue { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); column-gap: 14px; align-content: start; }
-  .issues--future .issue__cover { grid-row: 1 / span 4; margin: 0; align-self: start; }
-}
+.issues--future { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; margin-top: 16px; }
+.issues--future .issue__about { font-size: 13px; }
+@media (min-width: 721px) { .issues--future .issue__about { font-size: 14px; } }
 @media (min-width: 721px) { .issues--future { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px 40px; } .issues--future .issue__cover { max-width: 340px; } }
+
+/* ---- covers sit straight on the page: no white frame ---- */
+.first__cover, .issue__cover, .strip__cover { border: 0; background: none; padding: 0; }
+.first__cover img, .issue__cover img, .strip__cover img { box-shadow: 0 6px 18px rgba(20, 17, 15, 0.16); }
