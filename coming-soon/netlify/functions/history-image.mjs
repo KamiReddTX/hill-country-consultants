@@ -6,7 +6,7 @@ export default async (req, context) => {
   const date = context.params.date;
   // A day loaded ahead of time stays private until it arrives.
   if (!isDate(date) || date > today()) return new Response("Not found", { status: 404 });
-  const store = getStore({ name: "history", consistency: "strong" });
+  const store = getStore({ name: "history", consistency: "strong" }); // the live list, as /api/history
   const found = await store.getWithMetadata("images/" + date, { type: "arrayBuffer" });
   if (!found) return new Response("Not found", { status: 404 });
   return new Response(found.data, {

@@ -11,11 +11,21 @@
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
 
-# Staff login: dbw-news.com/staff opens the newsroom dashboard. While the newsroom
-# runs on its preview copy, this sends staff there; when it moves to the main site,
-# point it at /newsroom.html instead.
+# Staff login: dbw-news.com/staff opens the newsroom dashboard.
 [[redirects]]
   from = "/staff"
-  to = "https://newsroom-preview--dbw-news-launch.netlify.app/newsroom.html"
+  to = "/newsroom.html"
   status = 302
   force = true
+
+# The empty shell that story, section and series pages are poured into: not a page to index.
+[[headers]]
+  for = "/page-template.html"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+# The newsroom dashboard is private.
+[[headers]]
+  for = "/newsroom.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

@@ -24,7 +24,9 @@ GIVE_ONLINE = "https://givebutter.com/c/dbw-media-founding-donors"
 
 # Pages that are drafts awaiting approval: built with a review banner, kept out of
 # search engines and the sitemap. Remove a page from this set once its copy is approved.
-DRAFTS = set()  # About, Our Standards and Privacy were approved on Dec. 21
+# Pages held back from the live site until approved. volunteer.html: the public volunteer
+# directory (the positions are managed in the newsroom dashboard; not approved for readers yet).
+DRAFTS = {"volunteer.html"}
 # Drafts are built only for review copies (run: DBW_DRAFTS=1 python3 build.py). A normal
 # build, the one published, leaves them out and drops every link that points to them.
 import os
@@ -273,19 +275,20 @@ def build(src: pathlib.Path) -> None:
     head, body = text.split("\n\n", 1)
     meta = dict(line.split(": ", 1) for line in head.splitlines())
     name = src.name
-    canonical = SITE + "/" + ("" if name == "index.html" else name.replace(".html", ""))
+    canonical = meta.get("canonical") or SITE + "/" + ("" if name == "index.html" else name.replace(".html", ""))
     if name in DRAFTS:
         meta["robots"] = "noindex"
     out = HEAD.format(
         title=html.escape(meta["title"], quote=True),
         description=html.escape(meta["description"], quote=True),
         canonical=canonical,
-        image=SITE + "/" + meta.get("image", "dbw-news-seal-512.png"),
+        image=(meta["image"] if meta.get("image", "").startswith(("http", "%%")) else SITE + "/" + meta.get("image", "dbw-news-seal-512.png")),
         robots=('\n<meta name="robots" content="{}">'.format(html.escape(meta["robots"], quote=True)) if meta.get("robots") else ""),
     )
     nav = meta.get("nav", name.replace(".html", ""))
     nav = NAV_GROUP.get(nav, nav)
-    if nav != "hero":
+    app = meta.get("shell") == "app"  # the newsroom back office: no public menu or footer
+    if nav != "hero" and not app:
         links = "".join(
             '<a href="{}"{}>{}</a>'.format(href, ' aria-current="page"' if key == nav else "", label)
             for key, href, label in NAV
@@ -302,12 +305,18 @@ def build(src: pathlib.Path) -> None:
     if name in DRAFTS:
         body = ('<div class="draft" role="note"><strong>Draft for review.</strong> This page is not approved for publication. '
                 'Items marked &ldquo;Decision needed&rdquo; are open questions for DBW.</div>\n') + body
-    out += body.rstrip() + "\n\n" + FOOT
+    out += body.rstrip() + "\n\n" + ("" if app else FOOT)
     uses_form = "data-dbw-form" in body
     if uses_form:
         out += '<script src="form.js"></script>\n'
     if "data-future" in body:
         out += '<script src="future.js"></script>\n'
+    if "data-newshome" in body:
+        out += '<script src="newslist.js"></script>\n'
+    if 'id="newsroom"' in body:
+        out += '<script src="vendor/mammoth-1.13.0.min.js"></script>\n<script src="newsroom.js"></script>\n'
+    if "data-vdirectory" in body:
+        out += '<script src="vtrack.js"></script>\n<script src="vdirectory.js"></script>\n'
     if "data-history=" in body:
         out += '<script src="history.js"></script>\n'
     if 'id="desk"' in body:
@@ -323,20 +332,12 @@ def build(src: pathlib.Path) -> None:
     print("built", name)
 
 
-# Kept out of the sitemap: private, draft or error pages.
-NOT_IN_SITEMAP = {"history-desk.html", "404.html"}
-
-
-def sitemap(pages) -> None:
-    urls = []
-    for p in pages:
-        if p.name in NOT_IN_SITEMAP or p.name in DRAFTS:
-            continue
-        urls.append("  <url><loc>{}/{}</loc></url>".format(SITE, "" if p.name == "index.html" else p.name.replace(".html", "")))
-    (ROOT / "public" / "sitemap.xml").write_text(
-        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(urls) + "\n</urlset>\n", encoding="utf-8")
+def robots() -> None:
+    """robots.txt. The sitemap itself (/sitemap.xml) is made by netlify/functions/sitemap.mjs,
+    so it can list published stories; the build no longer writes one."""
+    (ROOT / "public" / "sitemap.xml").unlink(missing_ok=True)
     (ROOT / "public" / "robots.txt").write_text("User-agent: *\nAllow: /\n\nSitemap: {}/sitemap.xml\n".format(SITE), encoding="utf-8")
-    print("built sitemap.xml, robots.txt")
+    print("built robots.txt")
 
 
 if __name__ == "__main__":
@@ -347,4 +348,4 @@ if __name__ == "__main__":
         pages = [p for p in pages if p.name not in DRAFTS]
     for page in pages:
         build(page)
-    sitemap(pages)
+    robots()

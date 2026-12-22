@@ -1,0 +1,46 @@
+title: Newsroom · DBW News
+description: Private: the DBW News publishing dashboard.
+nav: none
+shell: app
+robots: noindex, nofollow
+
+<main id="main" class="nr">
+  <div id="newsroom">
+    <section class="nr__gate" data-gate hidden>
+      <div class="formbox">
+        <a class="nr__brand nr__brand--gate" href="/"><img src="dbw-news-seal-64.png" alt="" width="32" height="32">DBW News</a>
+        <h1>Newsroom</h1>
+        <form data-login novalidate>
+          <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" required></label>
+          <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+          <p class="err" data-err role="alert" hidden></p>
+          <button class="btn btn--block" type="submit">Sign in</button>
+        </form>
+        <form data-setup novalidate hidden>
+          <p>No one has an account yet. Create the first administrator. You need the desk passcode from the history desk.</p>
+          <label class="field"><span>Desk passcode</span><input type="password" name="passcode" required></label>
+          <label class="field"><span>Your name</span><input type="text" name="name" autocomplete="name" required></label>
+          <label class="field"><span>Your email</span><input type="email" name="email" autocomplete="username" required></label>
+          <label class="field"><span>Choose a password (12 or more characters)</span><input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+          <p class="err" data-err role="alert" hidden></p>
+          <button class="btn btn--block" type="submit">Create my administrator account</button>
+        </form>
+      </div>
+    </section>
+    <div class="nr__app" data-app hidden>
+      <header class="nr__top">
+        <div class="nr__brandrow">
+          <a class="nr__brand" href="#today"><img src="dbw-news-seal-64.png" alt="" width="32" height="32">DBW Newsroom</a>
+          <button class="nr__menubtn" type="button" aria-expanded="false" aria-controls="nr-menu" data-menubtn>Menu</button>
+          <a class="nr__site" href="/" target="_blank" rel="noopener">View public site</a>
+          <details class="nr__user">
+            <summary data-who></summary>
+            <div class="nr__usermenu"><a href="#account">My account</a><button class="linkbtn" type="button" data-logout>Sign out</button></div>
+          </details>
+        </div>
+        <nav class="nr__tabs" id="nr-menu" aria-label="Newsroom" data-tabs></nav>
+      </header>
+      <div class="nr__view" data-view tabindex="-1"></div>
+    </div>
+  </div>
+</main>
