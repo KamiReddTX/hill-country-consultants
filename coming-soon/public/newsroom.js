@@ -179,10 +179,11 @@
   var NEXT = {
     "planned": "Start the research", "in-research": "Finish the research", "in-progress": "Finish the draft",
     "draft": "Finish the draft and send it to the editor", "pending-review": "Ready for editor", "fact-checking": "Fact-check, then back to the editor",
-    "approved": "Approved: ready to schedule or publish", "published": "Live", "archived": "Archived",
+    "approved": "Approved: waiting for a publisher to schedule or publish", "published": "Live", "archived": "Archived",
   };
   function nextAction(a) {
     if (a.blocker) return "Waiting: " + a.blocker;
+    if (a.returnNote && ["planned", "in-research", "in-progress", "draft"].indexOf(a.status) >= 0) return "Edits requested: " + a.returnNote;
     if (a.status === "scheduled") return "Goes live " + (a.publishAt ? fmt(a.publishAt) : "on its date");
     return NEXT[a.status] || STAT(a.status);
   }
@@ -206,7 +207,7 @@
       var soon = new Date(Date.now() + 45 * 864e5).toISOString().slice(0, 10), soonMonth = soon.slice(0, 7);
       var groups = [
         ["My assignments", "Stories assigned to you that are not live yet.", items.filter(function (a) { return a.assignedToMe && OPEN(a) && a.status !== "scheduled"; })],
-        isEditor() ? ["Needs my review", "Sent to the editors, being fact-checked, or approved and waiting to go live.", items.filter(function (a) { return ["pending-review", "fact-checking", "approved"].indexOf(a.status) >= 0; })] : null,
+        isEditor() ? ["Needs my review", "Sent to the editors, being fact-checked, or approved and waiting for a publisher to release it.", items.filter(function (a) { return ["pending-review", "fact-checking", "approved"].indexOf(a.status) >= 0; })] : null,
         ["Coming up", "Scheduled to go live, due, or planned for the next six weeks.", items.filter(function (a) {
           if (!OPEN(a)) return false;
           if (!isEditor() && !a.assignedToMe) return false;
@@ -244,7 +245,7 @@
       ["Future issues", "future", true, "Live on dbw-news.com within about a minute of saving."]]],
     ["Magazine", "/magazine", [["Future issues", "future", true, "Live on dbw-news.com within about a minute of saving."]]],
     ["Today in Black Women\u2019s History", "/today-in-history", [["Every day\u2019s graphic and paragraph", "history", true, "Live on the entry\u2019s date (Atlanta time)."]]],
-    ["Story pages", "/articles/\u2026", [["The story itself: text, photos, credits, labels", "articles", false, "Goes live only when an editor or administrator publishes or schedules it. Writers save drafts and send them for review."]]],
+    ["Story pages", "/articles/\u2026", [["The story itself: text, photos, credits, labels", "articles", false, "Writers save drafts and send them to the editor, which locks the story. Editors approve it or return it for edits. It goes live only when a designated publisher (or an administrator) schedules or publishes it."]]],
     ["Section pages and Search", "/news, /the-long-look\u2026", [["Which stories are listed (published stories in that section)", "articles", false, "Follows each story\u2019s section and publish state."],
       ["Topic and place names", "topics", true, "Labels used for filtering and search."]]],
     ["Series pages", "/series/\u2026", [["Series title, description and order", "series", true, "Saved in the dashboard; only published parts show to readers."]]],
@@ -785,8 +786,17 @@
     form.addEventListener("input", mark); form.addEventListener("change", mark);
 
     var limits = { research: ["planned", "in-research", "in-progress", "draft"], contributor: ["planned", "in-research", "in-progress", "draft", "pending-review"],
-      journalist: ["planned", "in-research", "in-progress", "draft", "pending-review", "fact-checking"] }[ME.role];
-    var statuses = SETUP.statuses.filter(function (s) { return !limits || limits.indexOf(s[0]) >= 0 || s[0] === a.status; });
+      journalist: ["planned", "in-research", "in-progress", "draft", "pending-review"] }[ME.role];
+    var LIVE = ["scheduled", "published"];
+    var statuses = SETUP.statuses.filter(function (s) {
+      if (s[0] === a.status) return true;
+      if (limits && limits.indexOf(s[0]) < 0) return false;
+      return ME.publisher || LIVE.indexOf(s[0]) < 0; // approved is not published: only publishers release
+    });
+    var WRITER_OPEN = ["planned", "in-research", "in-progress", "draft"];
+    var locked = !isEditor() && a.id && WRITER_OPEN.indexOf(a.status) < 0;
+    var liveLocked = isEditor() && !ME.publisher && a.id && LIVE.indexOf(a.status) >= 0;
+    var returnNote = "";
     var I = function (name, v, attrs) { return h("input", Object.assign({ type: "text", name: name, value: v || "" }, attrs || {})); };
     var T = function (name, v, rows) { return h("textarea", { name: name, rows: rows || 3, text: v || "" }); };
 
@@ -830,7 +840,7 @@
       var need = Math.max(0, PMIN - pics.length);
       imgBox.appendChild(h("p", { class: need ? "nr__count nr__count--short" : "nr__count", text: pics.length + " of " + PMAX + " photos" +
         (need ? " \u00b7 add " + need + " more before this story goes to the editors" : " \u00b7 ready") }));
-      imgBox.appendChild(h("p", { class: "fine", text: "Photo 1 is the lead photo at the top of the story. Photos 2 to " + PMAX + " are placed through the article automatically, evenly spaced, the same way on every story. Use Move up to change the order." }));
+      imgBox.appendChild(h("p", { class: "fine", text: "Photographers share their photos through Monday; the journalist or editor downloads the ones this story uses and uploads them here. Photo 1 is the lead photo at the top of the story. Photos 2 to " + PMAX + " are placed through the article automatically, evenly spaced, the same way on every story. Use Move up to change the order." }));
       pics.forEach(function (p, i) {
         var card = h("div", { class: "nr__photo" }, [
           h("div", { class: "nr__photohead" }, [h("img", { src: p.url, alt: "" }), h("strong", { text: i === 0 ? "Photo 1 \u00b7 lead photo" : "Photo " + (i + 1) + " \u00b7 inside the story" })]),
@@ -964,6 +974,15 @@
         h("button", { type: "submit", class: "btn", text: "Save" }),
       ]),
     ]));
+    if (locked) form.appendChild(h("p", { class: "nr__notice", text: "Locked: this story is with the editors (" + STAT(a.status) + "). You can read it but not change it. If the editor needs changes, they return it to you and it unlocks." }));
+    if (liveLocked) form.appendChild(h("p", { class: "nr__notice", text: "This story is " + STAT(a.status).toLowerCase() + ". Only a designated publisher can change it or take it down." }));
+    if (a.returnNote && WRITER_OPEN.indexOf(a.status) >= 0) form.appendChild(h("p", { class: "nr__notice", text: "Edits requested by the editor: " + a.returnNote }));
+    if (isEditor() && ["pending-review", "fact-checking", "approved"].indexOf(a.status) >= 0)
+      form.appendChild(h("div", { class: "nr__actions" }, [h("button", { type: "button", class: "btn btn--ink", text: "Return to writer for edits", onclick: function () {
+        var note = window.prompt("What should the writer change? They see this note on the story and on their Today page.");
+        if (note === null) return;
+        returnNote = note.trim() || "See the editor\u2019s notes."; form.status.value = "draft"; save().catch(function () {});
+      } }), h("span", { class: "fine", text: "Unlocks the story so the writer can edit it again." })]));
     if (autosave) {
       form.appendChild(h("div", { class: "nr__notice" }, [h("p", { text: "You have unsaved work in this article from " + fmt(autosave.savedAt) + ". " }),
         h("button", { type: "button", class: "btn btn--ink", text: "Restore it", onclick: function () { view.textContent = ""; buildEditor(view, Object.assign({}, a, autosave, { updatedAt: base }), null); dirty = true; } })]));
@@ -1032,6 +1051,11 @@
     ]));
     view.appendChild(form);
     dirty = !!(a._restored);
+    if (locked || liveLocked) {
+      $$("input, select, textarea, button[type=submit]", form).forEach(function (el) { el.disabled = true; });
+      $$("[contenteditable]", form).forEach(function (el) { el.setAttribute("contenteditable", "false"); });
+      $$("label[for=docx-in]", form).forEach(function (el) { el.hidden = true; });
+    }
 
     // live preview of the home-page card
     var pvBox = $("[data-pvprev]", form);
@@ -1055,7 +1079,7 @@
         assignees: isEditor() && SETUP.staff && SETUP.staff.length ? checked(assignBox) : undefined,
         tags: v("tags").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"),
-        dueDate: v("dueDate"), blocker: v("blocker"), mondayUrl: v("mondayUrl"),
+        dueDate: v("dueDate"), blocker: v("blocker"), mondayUrl: v("mondayUrl"), returnNote: returnNote,
         related: v("related").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         featured: form.featured ? form.featured.checked : a.featured, breaking: form.breaking ? form.breaking.checked : a.breaking,
         status: v("status"), publishAt: v("publishAt") ? new Date(v("publishAt")).toISOString() : "", image: pics[0] || null, photos: pics.slice(1),
@@ -1531,7 +1555,7 @@
       api("/api/staff", { action: "users" }).then(function (d) {
         box.textContent = "";
         box.appendChild(h("table", { class: "nr__table" }, [h("tbody", {}, d.users.map(function (u) {
-          return h("tr", {}, [h("td", { text: u.name }), h("td", { text: u.email }), h("td", { text: u.roleName + (u.disabled ? " (turned off)" : "") }),
+          return h("tr", {}, [h("td", { text: u.name }), h("td", { text: u.email }), h("td", { text: u.roleName + (u.role === "editor" && u.publisher ? " \u00b7 Publisher" : "") + (u.disabled ? " (turned off)" : "") }),
             h("td", {}, [h("button", { type: "button", class: "linkbtn", text: "Edit", onclick: function () { edit(u, d.roles); } }),
               h("button", { type: "button", class: "linkbtn", text: "Sign out everywhere", onclick: function () { api("/api/staff", { action: "signOutEverywhere", id: u.id }).then(function () { toast("Signed out."); }); } })])]);
         }))]));
@@ -1545,11 +1569,12 @@
         field("Role", select("role", Object.keys(roles).map(function (k) { return [k, roles[k].name]; }), u.role)),
         field("Short biography (offered under their articles)", h("textarea", { name: "bio", rows: 3, text: u.bio || "" })),
         field(u.id ? "New password (leave empty to keep theirs)" : "Starting password (12 or more characters; share it privately)", h("input", { name: "password", type: "text", autocomplete: "off" })),
+        h("label", { class: "check", "data-pubrow": "" }, [h("input", { type: "checkbox", name: "publisher", checked: u.role === "editor" && u.publisher }), h("span", { text: " Designated publisher: can schedule and publish stories (editors only; administrators always can)" })]),
         h("label", { class: "check" }, [h("input", { type: "checkbox", name: "disabled", checked: u.disabled }), h("span", { text: " Turn this account off" })]),
         h("button", { type: "submit", class: "btn", text: "Save" })]);
       f.addEventListener("submit", function (e) {
         e.preventDefault();
-        api("/api/staff", { action: "saveUser", id: u.id, name: f.name.value, email: f.email.value, role: f.role.value, bio: f.bio.value, password: f.password.value, disabled: f.disabled.checked })
+        api("/api/staff", { action: "saveUser", id: u.id, name: f.name.value, email: f.email.value, role: f.role.value, bio: f.bio.value, password: f.password.value, disabled: f.disabled.checked, publisher: f.role.value === "editor" && f.publisher.checked })
           .then(function () { toast("Saved."); formBox.textContent = ""; load(); }).catch(function (x) { toast(x.message, true); });
       });
       formBox.appendChild(f);

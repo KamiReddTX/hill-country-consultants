@@ -9,7 +9,7 @@
 //   config/taxonomy          editable topics and places
 //   config/homepage          the editors' choices for the home page
 import sanitizeHtml from "sanitize-html";
-import { clean, slugify, isSlug, newId, esc, CAN, STATUS_BY_ROLE, updateJSON } from "./core.mjs";
+import { clean, slugify, isSlug, newId, esc, CAN, STATUS_BY_ROLE, WRITER_OPEN, updateJSON } from "./core.mjs";
 import { today } from "./history.mjs";
 
 // The website menu, in order. To rename a section change `name`; never change a key.
@@ -188,10 +188,15 @@ export async function saveArticle(st, user, input) {
   if (section && !SECTION[section]) return { error: "Choose the primary section." };
   if (!section && !["planned", "in-research"].includes(status)) return { error: "Choose the primary section before moving this story past planning." };
   const allowed = STATUS_BY_ROLE[user.role];
+  if (allowed && existing && !WRITER_OPEN.includes(existing.status))
+    return { error: "This story is locked while it is with the editors (" + STATUS_NAME[existing.status] + "). An editor can return it to you for edits.", locked: true };
   if (allowed && !allowed.includes(status) && status !== existing?.status)
-    return { error: "Your role can't set an article to \u201c" + STATUS_NAME[status] + "\u201d. An editor approves and publishes." };
-  if (allowed && existing && !allowed.includes(existing.status))
-    return { error: "This article is with the editors now (" + STATUS_NAME[existing.status] + "). Ask an editor to send it back to you." };
+    return { error: "Your role can't set a story to \u201c" + STATUS_NAME[status] + "\u201d. An editor approves it, and a publisher releases it." };
+  const LIVE = ["scheduled", "published"];
+  if (!CAN.publish(user) && (LIVE.includes(status) || LIVE.includes(existing?.status)))
+    return { error: existing && LIVE.includes(existing.status)
+      ? "This story is " + STATUS_NAME[existing.status].toLowerCase() + ". Only a designated publisher can change it or take it down."
+      : "Approved is not published: only a designated publisher can schedule or publish. Set it to Approved and a publisher will release it." };
 
   const body = cleanHTML(input.body);
   if (["scheduled", "published"].includes(status) && !textOf(body)) return { error: "A published article needs its full text." };
@@ -277,6 +282,9 @@ export async function saveArticle(st, user, input) {
     // Private workflow fields: shown in the dashboard only, never on the public site.
     dueDate: /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate || "") ? input.dueDate : "",
     blocker: clean(input.blocker, 200),
+    // The editor's note when a story is returned for edits; cleared when the writer sends it back.
+    returnNote: !CAN.editAnyArticle(user) ? (status === "pending-review" ? "" : existing?.returnNote || "")
+      : (status === "draft" && existing && !WRITER_OPEN.includes(existing.status) ? clean(input.returnNote, 600) : (WRITER_OPEN.includes(status) ? existing?.returnNote || "" : "")),
     mondayUrl: /^https:\/\/([a-z0-9-]+\.)*monday\.com\/[^\s"<>]*$/i.test(input.mondayUrl || "") ? clean(input.mondayUrl, 500) : "",
     updatedAt: nowISO(), updatedBy: user.id, updatedByName: user.name,
     createdAt: existing?.createdAt || nowISO(), createdBy: existing?.createdBy || user.id,

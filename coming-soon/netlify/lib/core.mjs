@@ -61,15 +61,20 @@ export const ROLES = {
 export const CAN = {
   manageUsers: (u) => u.role === "admin",
   editAnyArticle: (u) => ["admin", "editor"].includes(u.role),
-  publish: (u) => ["admin", "editor"].includes(u.role),
+  // Approval and publication are separate: editors approve; only administrators and editors
+  // marked as designated publishers schedule, publish or change a live story.
+  publish: (u) => u.role === "admin" || (u.role === "editor" && !!u.publisher),
   manageSite: (u) => ["admin", "editor"].includes(u.role), // series, topics, homepage, volunteers
   publishDocuments: (u) => ["admin", "editor"].includes(u.role),
 };
 // The statuses each role may set on an article it may edit.
+// Writers may change a story only while it is in one of these stages. Sending it to the
+// editor locks it; an editor unlocks it by returning it for edits.
+export const WRITER_OPEN = ["planned", "in-research", "in-progress", "draft"];
 export const STATUS_BY_ROLE = {
   research: ["planned", "in-research", "in-progress", "draft"],
   contributor: ["planned", "in-research", "in-progress", "draft", "pending-review"],
-  journalist: ["planned", "in-research", "in-progress", "draft", "pending-review", "fact-checking"],
+  journalist: ["planned", "in-research", "in-progress", "draft", "pending-review"],
   editor: null, // every status
   admin: null,
 };
@@ -132,7 +137,8 @@ export async function staff(req, st) {
   if (!u || u.disabled || (u.sessionsAfter && p.iat < u.sessionsAfter)) return null;
   return u;
 }
-export const publicUser = (u) => u && ({ id: u.id, name: u.name, email: u.email, role: u.role, roleName: ROLES[u.role]?.name, bio: u.bio || "", disabled: !!u.disabled });
+export const publicUser = (u) => u && ({ id: u.id, name: u.name, email: u.email, role: u.role, roleName: ROLES[u.role]?.name, bio: u.bio || "", disabled: !!u.disabled,
+  publisher: u.role === "admin" || (u.role === "editor" && !!u.publisher) });
 
 /** Old single desk passcode (history desk), used once to create the first administrator. */
 export { passcodeOk } from "./history.mjs";

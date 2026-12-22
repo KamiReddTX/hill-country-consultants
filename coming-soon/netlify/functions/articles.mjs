@@ -58,7 +58,7 @@ export default async (req, context) => {
       const names = Object.fromEntries((await staffUsers(st)).map((u) => [u.id, u.name]));
       return json({ items: mine.map((a) => ({ ...card(a, 20), status: a.status, words: a.words || 0, updatedByName: a.updatedByName || "", mine: a.createdBy === me.id,
         assigned: (a.authorIds || []).map((id) => names[id]).filter(Boolean), assignedToMe: (a.authorIds || []).includes(me.id),
-        dueDate: a.dueDate || "", blocker: a.blocker || "", mondayUrl: a.mondayUrl || "" })) });
+        dueDate: a.dueDate || "", blocker: a.blocker || "", mondayUrl: a.mondayUrl || "", returnNote: a.returnNote || "" })) });
     }
     case "get": {
       const a = await getArticle(st, clean(b.id, 40));

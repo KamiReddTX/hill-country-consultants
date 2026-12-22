@@ -84,6 +84,7 @@ export default async (req, context) => {
     const u = {
       ...(existing || { id: newId(), createdAt: new Date().toISOString() }),
       name, email, role, bio: clean(body.bio, 1500), disabled: !!body.disabled,
+      publisher: role === "editor" && body.publisher === true, // administrators always publish
       ...(pw ? { password: hashPassword(pw), sessionsAfter: Date.now() } : {}),
       ...(body.disabled && !existing?.disabled ? { sessionsAfter: Date.now() } : {}),
     };
