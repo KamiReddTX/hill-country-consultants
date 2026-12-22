@@ -831,7 +831,7 @@
     var GATE = ["pending-review", "fact-checking", "approved", "scheduled", "published"];
     function photoProblem(status) {
       if (GATE.indexOf(status) < 0) return "";
-      if (pics.length < PMIN) return "This story needs at least " + PMIN + " photos before it goes to the editors or is published. It has " + pics.length + ".";
+      if (pics.length < PMIN && !(form.photoException && form.photoException.value.trim()) && !(!isEditor() && a.photoException)) return "This story needs at least " + PMIN + " photos before it goes to the editors or is published. It has " + pics.length + ".";
       for (var i = 0; i < pics.length; i++) if (!(pics[i].alt || "").trim() || !(pics[i].credit || "").trim()) return "Photo " + (i + 1) + " needs its alt text and a photo credit.";
       return "";
     }
@@ -1018,7 +1018,10 @@
           field("Article summary", T("summary", a.summary, 3), "Shown at the top of the article page, under the photo."),
           h("div", { class: "nr__pvprev", "data-pvprev": "" }),
         ], true),
-        group("Photos (" + PMIN + " required, up to " + PMAX + ")", [imgBox], true),
+        group("Photos (" + PMIN + " required, up to " + PMAX + ")", [imgBox,
+          isEditor() ? field("Photo exception (editors only)", I("photoException", a.photoException, { maxlength: 300, placeholder: "e.g. Records-only story; no photos that would identify the source" }),
+            "For a records-only or sensitive story. With a reason here, the story can go to review and publish with fewer than " + PMIN + " photos. Leave empty for the usual rule.")
+            : a.photoException ? h("p", { class: "nr__notice", text: "Photo exception approved by the editor: " + a.photoException }) : null], true),
         group("How every article is laid out online", [h("ol", { class: "nr__layout" }, [
           "Section and type labels, headline, subheadline", "Byline, date, reading time, share buttons", "Issue line and series line, when set",
           "Photo 1, the lead photo, with caption and credit", "Opinion label (opinion pieces only) and the summary",
@@ -1078,7 +1081,7 @@
         contentType: v("contentType"), topics: checked(topics), places: checked(places), feature: v("feature"), planMonth: v("planMonth"),
         assignees: isEditor() && SETUP.staff && SETUP.staff.length ? checked(assignBox) : undefined,
         tags: v("tags").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
-        seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"),
+        seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"), photoException: isEditor() ? v("photoException") : undefined,
         dueDate: v("dueDate"), blocker: v("blocker"), mondayUrl: v("mondayUrl"), returnNote: returnNote,
         related: v("related").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         featured: form.featured ? form.featured.checked : a.featured, breaking: form.breaking ? form.breaking.checked : a.breaking,
@@ -1549,7 +1552,7 @@
   /* ---------- staff accounts ---------- */
   function viewStaff(view) {
     view.appendChild(h("h1", { text: "Newsroom accounts" }));
-    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else. Editors approve, schedule and publish. Journalists write and send work for review and fact-checking. Contributing writers write their own drafts and submit them. Research assistants can plan and draft only. Only editors and administrators can publish." }));
+    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else, and can publish. Editors approve stories and return them for edits; only editors marked Designated publisher can schedule and publish. Journalists and contributing writers write and send stories to the editor, which locks them until the editor returns them. Research assistants can plan and draft only. Photographers and administrative assistants don\u2019t need accounts: photos come through Monday." }));
     var box = h("div"), formBox = h("div"); view.appendChild(box); view.appendChild(formBox);
     function load() {
       api("/api/staff", { action: "users" }).then(function (d) {

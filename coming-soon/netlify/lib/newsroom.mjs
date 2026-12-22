@@ -206,8 +206,11 @@ export async function saveArticle(st, user, input) {
   const pics = [lead, ...extra].filter(Boolean);
   // Stories published before this rule keep working: the check runs when a story moves forward, or once it already met it.
   const hadPhotos = existing ? photosOf(existing).length : 0;
+  // An editor may approve a photo exception for a records-only or sensitive story, so no one
+  // adds filler images. Only editors and administrators can set or clear it.
+  const photoException = CAN.editAnyArticle(user) ? clean(input.photoException, 300) : existing?.photoException || "";
   if (PHOTO_GATE.includes(status) && (status !== existing?.status || hadPhotos >= PHOTOS_MIN)) {
-    if (pics.length < PHOTOS_MIN)
+    if (pics.length < PHOTOS_MIN && !photoException)
       return { error: "This story needs at least " + PHOTOS_MIN + " photos before it goes to the editors or is published. It has " + pics.length + ". Add them under Photos." };
     const k = pics.findIndex((p) => !p.alt || !p.credit);
     if (k >= 0) return { error: "Photo " + (k + 1) + " needs its alt text (a description for blind readers) and a photo credit." };
@@ -282,6 +285,7 @@ export async function saveArticle(st, user, input) {
     // Private workflow fields: shown in the dashboard only, never on the public site.
     dueDate: /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate || "") ? input.dueDate : "",
     blocker: clean(input.blocker, 200),
+    photoException,
     // The editor's note when a story is returned for edits; cleared when the writer sends it back.
     returnNote: !CAN.editAnyArticle(user) ? (status === "pending-review" ? "" : existing?.returnNote || "")
       : (status === "draft" && existing && !WRITER_OPEN.includes(existing.status) ? clean(input.returnNote, 600) : (WRITER_OPEN.includes(status) ? existing?.returnNote || "" : "")),
