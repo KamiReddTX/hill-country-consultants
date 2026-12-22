@@ -19,6 +19,13 @@ ROOT = pathlib.Path(__file__).parent
 # social previews and the sitemap all use the bare domain.
 SITE = "https://dbw-news.com"
 
+# Shown next to every Give button (and to be copied into the Givebutter campaign): who is
+# asking, where, and what we send on request. Georgia Charitable Solicitations Act wording,
+# pending owner and counsel review.
+SOLICITATION_NOTICE = ('<p class="notice-ga">Dynamic Black Women Media, Inc., Atlanta, Georgia. On request, we will send you '
+    'a full description of this campaign&rsquo;s charitable program and our organization&rsquo;s activities, along with a '
+    'financial statement or summary. Email <a href="mailto:info@dbw-news.com?subject=Program%20and%20financial%20information">info@dbw-news.com</a>.</p>')
+
 # The Founding Donor campaign on Givebutter: the Give Online buttons go here.
 GIVE_ONLINE = "https://givebutter.com/c/dbw-media-founding-donors"
 
@@ -152,7 +159,8 @@ def give_buttons() -> str:
     if GIVE_ONLINE.startswith("https://givebutter.com/"):
         return ('<div class="give"><a class="btn btn--block" href="{}" rel="noopener">Give Online</a></div>'
                 '<p class="fine">You choose the amount on the next screen, the secure checkout for our Founding Donor campaign.</p>'
-                '<p class="fine">Prefer another way to give? Email <a href="mailto:info@dbw-news.com?subject=I%20would%20like%20to%20give">info@dbw-news.com</a>.</p>').format(html.escape(GIVE_ONLINE, quote=True))
+                '<p class="fine">Prefer another way to give? Email <a href="mailto:info@dbw-news.com?subject=I%20would%20like%20to%20give">info@dbw-news.com</a>.</p>'
+                + SOLICITATION_NOTICE).format(html.escape(GIVE_ONLINE, quote=True))
     return '<div class="give-soon">' + other_ways() + '</div>'
 
 # The one-time January issue alert (Netlify form "launch-list"; each sign-up is also
@@ -237,6 +245,7 @@ FOOT = """<footer class="dark">
       <a href="standards.html">Our Standards</a>
       <a href="standards.html#corrections">Corrections</a>
       <a href="about.html#funding">How We&rsquo;re Funded</a>
+      <a href="about.html#public-documents">Public Documents</a>
       <a href="privacy.html">Privacy</a>
       <a href="about.html#contact">Contact</a>
       <a href="donate.html">Support DBW</a>
@@ -298,6 +307,7 @@ def build(src: pathlib.Path) -> None:
     # The apps show in the gift box until Stripe is connected, then move down here.
     body = body.replace("<!--OTHER-WAYS-->", other_ways() if "give-soon" not in give_buttons() else "")
     body = body.replace("<!--GIVE-ONLINE-->", html.escape(GIVE_ONLINE, quote=True))
+    body = body.replace("<!--SOLICITATION-NOTICE-->", SOLICITATION_NOTICE)
     body = body.replace("<!--ISSUE-ALERT-->", ISSUE_ALERT.rstrip("\n"))
     body = body.replace("<!--FUTURE-ISSUES-->", future_issues())
     body = body.replace("<!--PAST-ISSUES-->", past_issues())
@@ -322,6 +332,9 @@ def build(src: pathlib.Path) -> None:
     if 'id="desk"' in body:
         out += '<script src="desk.js"></script>\n'
     out += "</body>\n</html>\n"
+    if not INCLUDE_DRAFTS:
+        # Review notes for the owner ("Decision needed") show only in review builds.
+        out = re.sub(r'\s*<(p|div) class="decision">.*?</\1>', "", out, flags=re.S)
     if DRAFTS and not INCLUDE_DRAFTS:
         drafts = "|".join(re.escape(d) for d in DRAFTS)
         out = re.sub(r'\s*<a href="(?:' + drafts + r')[^"]*">[^<]*</a>\.?', "", out)

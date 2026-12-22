@@ -29,7 +29,7 @@ export const SECTION = Object.fromEntries(SECTIONS.map((s) => [s.key, s]));
 export const CONTENT_TYPES = [
   "Investigative Report", "Investigative Editorial", "News Report", "Special Report", "Informative Article",
   "Educational Article", "Historical Report", "Feature", "Interview", "Analysis", "Editorial", "Commentary",
-  "Opinion", "Political Commentary", "Continuing Coverage", "Follow-Up Report",
+  "Opinion", "Political Commentary", "Continuing Coverage", "Follow-Up Report", "Sponsored Content",
 ];
 // Opinion types are labelled so readers can tell them from straight news.
 export const OPINION_TYPES = ["Investigative Editorial", "Editorial", "Commentary", "Opinion", "Political Commentary"];
@@ -508,6 +508,7 @@ export function articleHTML(a, extras = {}) {
   }
   const pics = photosOf(a);
   if (pics[0]) out.push(figure(pics[0], "story__fig story__fig--lead").replace(' loading="lazy"', ' fetchpriority="high"'));
+  if (a.contentType === "Sponsored Content") out.push('<p class="story__paid"><strong>Paid placement.</strong> This is sponsored content, paid for by an advertiser and labeled so it is not mistaken for our reporting. Our newsroom did not write or edit it.</p>');
   if (opinion) out.push('<p class="story__opinion-note">This is ' + (a.contentType === "Investigative Editorial" ? "an investigative editorial" : "opinion") + ": the view of its author, labelled so it is not mistaken for straight news.</p>");
   if (a.summary) out.push('<p class="story__intro">' + esc(a.summary) + "</p>");
   const placed = bodyWithPhotos(a.body, pics.slice(1));
@@ -541,6 +542,7 @@ export function articleHTML(a, extras = {}) {
     }
     out.push("</ul></section>");
   }
+  out.push('<p class="story__standards">DBW News is independent: funders and advertisers do not choose what we report. <a href="/standards">Our standards</a> &middot; <a href="/standards#corrections">Request a correction</a></p>');
   out.push('<aside class="story__join"><h2>Keep DBW News reader-funded</h2><p>Reporting like this is paid for by readers. <a href="/donate">Support the newsroom</a>, or <a href="/#first-title">join the list</a> for the January relaunch.</p></aside>');
   out.push("</article>");
   return out.join("\n");
