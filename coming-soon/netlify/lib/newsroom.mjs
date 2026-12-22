@@ -208,6 +208,9 @@ export async function saveArticle(st, user, input) {
     if (k >= 0) return { error: "Photo " + (k + 1) + " needs its alt text (a description for blind readers) and a photo credit." };
   }
 
+  if (input.mondayUrl && !/^https:\/\/([a-z0-9-]+\.)*monday\.com\/[^\s"<>]*$/i.test(input.mondayUrl))
+    return { error: "The Monday item link must be a monday.com address (copy it from the item in Monday)." };
+
   let publishAt = clean(input.publishAt, 40);
   if (publishAt && isNaN(Date.parse(publishAt))) return { error: "That publication date and time is not valid." };
   if (status === "scheduled" && !publishAt) return { error: "Choose when the scheduled article goes up." };
@@ -271,6 +274,10 @@ export async function saveArticle(st, user, input) {
     notes: clean(input.notes, 5000), // private newsroom notes: never shown on the site
     feature: clean(input.feature, 120), // the magazine feature or column, e.g. "Her Body"
     planMonth: /^\d{4}-(0[1-9]|1[0-2])$/.test(input.planMonth || "") ? input.planMonth : "",
+    // Private workflow fields: shown in the dashboard only, never on the public site.
+    dueDate: /^\d{4}-\d{2}-\d{2}$/.test(input.dueDate || "") ? input.dueDate : "",
+    blocker: clean(input.blocker, 200),
+    mondayUrl: /^https:\/\/([a-z0-9-]+\.)*monday\.com\/[^\s"<>]*$/i.test(input.mondayUrl || "") ? clean(input.mondayUrl, 500) : "",
     updatedAt: nowISO(), updatedBy: user.id, updatedByName: user.name,
     createdAt: existing?.createdAt || nowISO(), createdBy: existing?.createdBy || user.id,
   };

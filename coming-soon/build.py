@@ -237,7 +237,8 @@ def build(src: pathlib.Path) -> None:
         robots=('\n<meta name="robots" content="{}">'.format(html.escape(meta["robots"], quote=True)) if meta.get("robots") else ""),
     )
     nav = meta.get("nav", name.replace(".html", ""))
-    if nav != "hero":
+    app = meta.get("shell") == "app"  # the newsroom back office: no public menu or footer
+    if nav != "hero" and not app:
         def row(items):
             return "".join(
                 '<a href="{}"{}>{}</a>'.format(href, ' aria-current="page"' if key == nav else "", label)
@@ -249,7 +250,7 @@ def build(src: pathlib.Path) -> None:
     body = body.replace("<!--OTHER-WAYS-->", other_ways() if "give-soon" not in give_buttons() else "")
     body = body.replace("<!--PAST-ISSUES-->", past_issues())
     body = body.replace("<!--PAST-ISSUES-STRIP-->", past_issues_strip())
-    out += body.rstrip() + "\n\n" + FOOT
+    out += body.rstrip() + "\n\n" + ("" if app else FOOT)
     uses_form = "data-dbw-form" in body
     if uses_form:
         out += '<script src="form.js"></script>\n'

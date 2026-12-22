@@ -571,3 +571,49 @@ footer { background: var(--ink); color: var(--cream); margin-top: 36px; }
 .nr__cover { border: 1px solid var(--rule); background: var(--paper-2, #f3f0ea); aspect-ratio: 900 / 1174; display: grid; place-items: center; overflow: hidden; }
 .nr__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 @media (min-width: 721px) { .nr__futurerow { grid-template-columns: 150px minmax(0, 1fr); } }
+
+/* ---- back office shell: grouped menu, Today, Pages ---- */
+.nr__top { display: block; padding: 12px 0 0; }
+.nr__brandrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.nr__brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--serif); font-size: 21px; font-weight: 600; color: var(--ink); text-decoration: none; margin-right: auto; }
+.nr__brand img { border-radius: 50%; }
+.nr__brand--gate { font-size: 17px; margin-bottom: 8px; }
+.nr__site { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; }
+.nr__user { position: relative; }
+.nr__user summary { cursor: pointer; list-style: none; font-size: 13px; color: var(--text-2); padding: 8px 10px; border: 1px solid var(--rule); background: var(--white); }
+.nr__user summary::-webkit-details-marker { display: none; }
+.nr__user summary::after { content: " \25BE"; }
+.nr__usermenu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--white); border: 1px solid var(--ink); padding: 8px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 180px; }
+.nr__usermenu a, .nr__usermenu .linkbtn { font-size: 14px; padding: 6px 0; text-align: left; }
+.nr__tabs { display: flex; flex-wrap: wrap; gap: 6px 26px; padding: 10px 0; border-bottom: 3px solid var(--ink); }
+.nr__group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.nr__glabel { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-3); font-weight: 600; flex-basis: 100%; }
+@media (min-width: 900px) { .nr__glabel { flex-basis: auto; } }
+.nr__today { margin: 22px 0 8px; }
+.nr__today h2 { font-family: var(--serif); font-size: 24px; margin: 0 0 2px; }
+.nr__cards { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@media (min-width: 721px) { .nr__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .nr__cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.nr__card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; height: 100%; padding: 14px; border: 1px solid var(--rule); background: var(--white); color: var(--ink); text-decoration: none; }
+.nr__card:hover, .nr__card:focus-visible { border-color: var(--ink); }
+.nr__card--blocked { border-left: 4px solid var(--red); }
+.nr__cardtitle { font-family: var(--serif); font-size: 18px; line-height: 1.25; }
+.nr__next { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.nr__blocked { color: var(--red); font-weight: 600; }
+.nr__pageinv { margin: 22px 0 0; border-top: 1px solid var(--rule); padding-top: 14px; }
+.nr__pageinv h2 { font-family: var(--serif); font-size: 22px; margin: 0; }
+.nr__invlist { list-style: none; margin: 8px 0 0; padding: 0; }
+.nr__invlist li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--rule-3); }
+.nr__invlist li > div { display: flex; flex-direction: column; gap: 2px; }
+.nr__editbtn { padding: 10px 18px; min-height: 40px; flex: none; }
+.nr__group { border: 0; background: none; padding: 0; margin: 0; }
+.nr__menubtn { display: none; font: inherit; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; padding: 9px 14px; border: 1px solid var(--ink); background: var(--white); color: var(--ink); cursor: pointer; }
+@media (max-width: 720px) {
+  .nr__brandrow { gap: 10px; }
+  .nr__brand { flex-basis: 100%; }
+  .nr__menubtn { display: inline-block; }
+  .nr__site { margin-right: auto; }
+  .nr__tabs { display: none; flex-direction: column; gap: 12px; }
+  .nr__tabs.is-open { display: flex; }
+  .nr__tabs a { padding: 8px 0; }
+}

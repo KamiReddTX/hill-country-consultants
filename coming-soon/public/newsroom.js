@@ -100,21 +100,32 @@
     dirty = false; api("/api/staff", { action: "logout" }).then(showGate);
   });
 
-  var TABS = [
-    ["articles", "Articles"], ["edit", "Write"], ["series", "Series"], ["issues", "Issues & themes", true], ["future", "Future issues", true], ["history", "Today in History", true], ["home", "Home page", true], ["topics", "Topics", true],
-    ["volunteer", "Volunteer", true], ["staff", "Staff", "admin"], ["account", "My account"],
+  // The back-office menu, grouped by the kind of work. Routes (#articles, #history...) are unchanged,
+  // so old links keep working. true = editors and administrators; "admin" = administrators only.
+  // New story (#edit) and My account (#account) are reached from Today, Stories and the user menu.
+  var MENU = [
+    [null, [["today", "Today"]]],
+    ["Stories", [["articles", "Stories"], ["series", "Series"], ["history", "Today in History", true]]],
+    ["Magazine", [["issues", "Issue plan", true], ["future", "Future issues (public)", true]]],
+    ["Website", [["pages", "Pages"], ["home", "Home page", true], ["topics", "Sections & topics", true], ["volunteer", "Volunteer listings", true]]],
+    ["System admin", [["staff", "Newsroom accounts", "admin"]]],
   ];
+  var allowed = function (t) { return !(t[2] === true && !isEditor()) && !(t[2] === "admin" && ME.role !== "admin"); };
   function start(d) {
     ME = d.user;
     $("[data-gate]").hidden = true; $("[data-app]").hidden = false;
     $("[data-who]").textContent = ME.name + " \u00b7 " + ME.roleName;
+    document.addEventListener("click", function (e) { var m = $(".nr__user"); if (m && m.open && !m.contains(e.target)) m.open = false; });
+    var mb = $("[data-menubtn]");
+    if (mb) mb.addEventListener("click", function () { var open = mb.getAttribute("aria-expanded") !== "true"; mb.setAttribute("aria-expanded", String(open)); $("[data-tabs]").classList.toggle("is-open", open); });
     api("/api/articles", { action: "setup" }).then(function (s) {
       SETUP = s;
       var tabs = $("[data-tabs]"); tabs.textContent = "";
-      TABS.forEach(function (t) {
-        if (t[2] === true && !isEditor()) return;
-        if (t[2] === "admin" && ME.role !== "admin") return;
-        tabs.appendChild(h("a", { href: "#" + t[0], "data-tab": t[0], text: t[1] }));
+      MENU.forEach(function (g) {
+        var items = g[1].filter(allowed);
+        if (!items.length) return;
+        tabs.appendChild(h("div", { class: "nr__group" }, [g[0] ? h("span", { class: "nr__glabel", text: g[0] }) : null].concat(
+          items.map(function (t) { return h("a", { href: "#" + t[0], "data-tab": t[0], text: t[1] }); }))));
       });
       route();
     }).catch(function (e) {
@@ -125,15 +136,25 @@
   window.addEventListener("hashchange", function () { route(); });
   function route() {
     if (!SETUP) return;
-    var parts = (location.hash.slice(1) || "articles").split("/");
+    var parts = (location.hash.slice(1) || "today").split("/");
+    var um = $(".nr__user"); if (um) um.open = false;
+    var mbtn = $("[data-menubtn]"); if (mbtn) { mbtn.setAttribute("aria-expanded", "false"); $("[data-tabs]").classList.remove("is-open"); }
     if (dirty && route.last && route.last !== location.hash && route.last.indexOf("#edit") === 0) {
       if (!confirm("Leave without saving your changes?")) { history.replaceState(null, "", route.last); return; }
       dirty = false;
     }
     route.last = location.hash || "#articles";
-    $$("[data-tab]").forEach(function (a) { a.toggleAttribute("aria-current", a.getAttribute("data-tab") === parts[0]); });
+    var here = { edit: "articles", account: "" }[parts[0]];
+    $$("[data-tab]").forEach(function (a) { a.toggleAttribute("aria-current", a.getAttribute("data-tab") === (here === undefined ? parts[0] : here)); });
     var view = $("[data-view]"); view.textContent = "";
-    var fn = { articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, future: viewFuture, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewArticles;
+    var item = null; MENU.forEach(function (g) { g[1].forEach(function (t) { if (t[0] === parts[0]) item = t; }); });
+    if (item && !allowed(item)) {
+      view.appendChild(h("h1", { text: item[1] }));
+      view.appendChild(h("p", { class: "nr__notice", text: "This part of the newsroom is not part of your role. " + (item[2] === "admin" ? "An administrator" : "An editor or administrator") + " can make these changes." }));
+      view.appendChild(h("p", {}, [h("a", { href: "#today", text: "Back to Today" })]));
+      return;
+    }
+    var fn = { today: viewToday, pages: viewPages, articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, future: viewFuture, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewToday;
     fn(view, parts[1]);
   }
 
@@ -154,6 +175,102 @@
   var SEC = function (k) { var s = SETUP.sections.filter(function (x) { return x.key === k; })[0]; return s ? s.name : k; };
   var STAT = function (k) { var s = SETUP.statuses.filter(function (x) { return x[0] === k; })[0]; return s ? s[1] : k; };
 
+  /* ---------- the next step on a story, in plain words ---------- */
+  var NEXT = {
+    "planned": "Start the research", "in-research": "Finish the research", "in-progress": "Finish the draft",
+    "draft": "Finish the draft and send it to the editor", "pending-review": "Ready for editor", "fact-checking": "Fact-check, then back to the editor",
+    "approved": "Approved: ready to schedule or publish", "published": "Live", "archived": "Archived",
+  };
+  function nextAction(a) {
+    if (a.blocker) return "Waiting: " + a.blocker;
+    if (a.status === "scheduled") return "Goes live " + (a.publishAt ? fmt(a.publishAt) : "on its date");
+    return NEXT[a.status] || STAT(a.status);
+  }
+  function dueOf(a) { return a.dueDate || (a.status === "scheduled" && a.publishAt ? a.publishAt.slice(0, 10) : ""); }
+  function dueText(a) {
+    var d = dueOf(a);
+    if (d) { var late = d < todayET() && ["published", "archived", "scheduled"].indexOf(a.status) < 0; return (late ? "Overdue: " : "") + new Date(d + "T12:00:00Z").toLocaleDateString([], { dateStyle: "medium" }); }
+    return a.planMonth ? issueLabel(a.planMonth) : "";
+  }
+  var OPEN = function (a) { return ["published", "archived"].indexOf(a.status) < 0; };
+
+  /* ---------- Today: the signed-in person's work ---------- */
+  function viewToday(view) {
+    view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Today" }), h("span", { class: "nr__actions" }, [h("a", { class: "btn", href: "#edit", text: "New story" })])]));
+    view.appendChild(h("p", { class: "note", text: "Your work first. Open a card to continue it." }));
+    var box = h("div", {}, [h("p", { class: "note", text: "Loading\u2026" })]);
+    view.appendChild(box);
+    api("/api/articles", { action: "list" }).then(function (d) {
+      box.textContent = "";
+      var items = d.items, today = todayET();
+      var soon = new Date(Date.now() + 45 * 864e5).toISOString().slice(0, 10), soonMonth = soon.slice(0, 7);
+      var groups = [
+        ["My assignments", "Stories assigned to you that are not live yet.", items.filter(function (a) { return a.assignedToMe && OPEN(a) && a.status !== "scheduled"; })],
+        isEditor() ? ["Needs my review", "Sent to the editors, being fact-checked, or approved and waiting to go live.", items.filter(function (a) { return ["pending-review", "fact-checking", "approved"].indexOf(a.status) >= 0; })] : null,
+        ["Coming up", "Scheduled to go live, due, or planned for the next six weeks.", items.filter(function (a) {
+          if (!OPEN(a)) return false;
+          if (!isEditor() && !a.assignedToMe) return false;
+          if (a.status === "scheduled") return true;
+          var d = dueOf(a); if (d) return d <= soon;
+          return a.planMonth && a.planMonth <= soonMonth && a.planMonth >= today.slice(0, 7);
+        })],
+        ["Blocked", "Waiting on something before work can go on.", items.filter(function (a) { return a.blocker && OPEN(a) && (isEditor() || a.assignedToMe); })],
+      ].filter(Boolean);
+      groups.forEach(function (g) {
+        var list = g[2].slice().sort(function (x, y) { return (dueOf(x) || x.planMonth || "9") < (dueOf(y) || y.planMonth || "9") ? -1 : 1; });
+        var sec = h("section", { class: "nr__today", "aria-label": g[0] }, [h("h2", { text: g[0] + " (" + list.length + ")" }), h("p", { class: "fine", text: g[1] })]);
+        if (!list.length) sec.appendChild(h("p", { class: "note", text: "Nothing here." }));
+        else sec.appendChild(h("ul", { class: "nr__cards" }, list.slice(0, 12).map(function (a) {
+          return h("li", {}, [h("a", { class: "nr__card" + (a.blocker ? " nr__card--blocked" : ""), href: "#edit/" + a.id }, [
+            h("span", { class: "nr__status nr__status--" + a.status, text: STAT(a.status) }),
+            h("strong", { class: "nr__cardtitle", text: a.title }),
+            h("span", { class: "nr__next", text: nextAction(a) }),
+            h("span", { class: "fine", text: [(a.assigned || []).length ? "Owner: " + a.assigned.join(", ") : "No owner yet", dueText(a) ? "Due: " + dueText(a) : ""].filter(Boolean).join(" \u00b7 ") }),
+          ])]);
+        })));
+        if (list.length > 12) sec.appendChild(h("p", { class: "fine" }, [h("a", { href: "#articles", text: "See all " + list.length + " in Stories" })]));
+        box.appendChild(sec);
+      });
+    }).catch(function (e) { box.textContent = ""; box.appendChild(h("p", { class: "nr__bad", text: e.message })); });
+  }
+
+  /* ---------- Website / Pages: what can be edited here ---------- */
+  // Each public page, what the dashboard can change on it, who can, and what Save does. Pages
+  // without an editor here change only in the site's code.
+  var PAGES = [
+    ["Home page", "/", [
+      ["Featured stories and block order", "home", true, "Saved in the dashboard; published stories show right away."],
+      ["Today in Black Women\u2019s History (newest day)", "history", true, "Live on the entry\u2019s date (Atlanta time)."],
+      ["Future issues", "future", true, "Live on dbw-news.com within about a minute of saving."]]],
+    ["Magazine", "/magazine", [["Future issues", "future", true, "Live on dbw-news.com within about a minute of saving."]]],
+    ["Today in Black Women\u2019s History", "/today-in-history", [["Every day\u2019s graphic and paragraph", "history", true, "Live on the entry\u2019s date (Atlanta time)."]]],
+    ["Story pages", "/articles/\u2026", [["The story itself: text, photos, credits, labels", "articles", false, "Goes live only when an editor or administrator publishes or schedules it. Writers save drafts and send them for review."]]],
+    ["Section pages and Search", "/news, /the-long-look\u2026", [["Which stories are listed (published stories in that section)", "articles", false, "Follows each story\u2019s section and publish state."],
+      ["Topic and place names", "topics", true, "Labels used for filtering and search."]]],
+    ["Series pages", "/series/\u2026", [["Series title, description and order", "series", true, "Saved in the dashboard; only published parts show to readers."]]],
+    ["Volunteer listings", "/volunteer", [["Positions, openings and status", "volunteer", true, "The public volunteer page is not live on dbw-news.com yet."]]],
+  ];
+  var CODE_ONLY = ["Donate", "About", "Our Standards", "Privacy", "Get Involved", "Her Flowers", "She Showed Up", "Be Featured", "DBW Letters", "Write for Us", "Advertise", "Past issues", "The January issue text on the home page and Magazine page", "Menus and footer"];
+  function viewPages(view) {
+    view.appendChild(h("h1", { text: "Pages" }));
+    view.appendChild(h("p", { class: "note", text: "What you can change on the public site from here, and what happens when you save. \u201cEdit\u201d shows only where your role can make the change." }));
+    var preview = !/^(www\.)?dbw-news\.com$/.test(location.hostname);
+    if (preview) view.appendChild(h("p", { class: "nr__notice", text: "You are on the preview copy of the newsroom. Here, stories, the home page, topics, series and volunteer listings save to the preview only. Today in History and Future issues save to dbw-news.com." }));
+    PAGES.forEach(function (pg) {
+      view.appendChild(h("section", { class: "nr__pageinv" }, [
+        h("div", { class: "sec__head" }, [h("h2", { text: pg[0] }), /\u2026/.test(pg[1]) ? h("span", { class: "fine", text: pg[1] }) : h("a", { class: "go", href: pg[1], target: "_blank", rel: "noopener", text: "View live page" })]),
+        h("ul", { class: "nr__invlist" }, pg[2].map(function (e) {
+          var can = e[2] ? isEditor() : true;
+          return h("li", {}, [h("div", {}, [h("strong", { text: e[0] }), h("span", { class: "fine", text: e[3] })]),
+            can ? h("a", { class: "btn btn--ink nr__editbtn", href: "#" + e[1], text: "Edit" }) : h("span", { class: "fine", text: "Editors and administrators" })]);
+        })),
+      ]));
+    });
+    view.appendChild(h("section", { class: "nr__pageinv" }, [h("h2", { text: "Not editable here" }),
+      h("p", { class: "fine", text: CODE_ONLY.join(" \u00b7 ") }),
+      h("p", {}, ["These pages change in the site\u2019s code and go live with a site update. To request a change, ", h("a", { href: "mailto:info@dbw-news.com?subject=Website%20change%20request", text: "email info@dbw-news.com" }), " with the page and the exact wording."])]));
+  }
+
   /* ---------- the article list ---------- */
   function viewArticles(view) {
     var filters = h("form", { class: "filters nr__filters" }, [
@@ -168,8 +285,8 @@
       h("label", { class: "check" }, [h("input", { type: "checkbox", name: "mineOnly" }), h("span", { text: " Assigned to me" })]),
     ]);
     var table = h("div", { class: "nr__list" }, [h("p", { class: "note", text: "Loading\u2026" })]);
-    view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Articles" }), h("span", { class: "nr__actions" }, [
-      h("a", { class: "btn", href: "#edit", text: "New article" }),
+    view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Stories" }), h("span", { class: "nr__actions" }, [
+      h("a", { class: "btn", href: "#edit", text: "New story" }),
       ["admin", "editor", "journalist"].indexOf(ME.role) >= 0 ? h("button", { class: "btn btn--ink", type: "button", text: "Add planned articles in bulk", onclick: function () { bulkPlan(view); } }) : null,
     ])]));
     view.appendChild(filters); view.appendChild(table);
@@ -182,17 +299,19 @@
           (!f.author || ((a.author || "") + " " + (a.assigned || []).join(" ")).toLowerCase().indexOf(f.author) >= 0) && (!f.from || (a.publishAt || "") >= f.from) &&
           (!f.mineOnly || a.assignedToMe) && (!f.issue || a.planMonth === f.issue) && (!f.series || String(a.series).toLowerCase() === f.series);
       });
+      rows.sort(function (x, y) { return (y.assignedToMe ? 1 : 0) - (x.assignedToMe ? 1 : 0); }); // your work first
       table.textContent = "";
-      if (!rows.length) { table.appendChild(h("p", { class: "note", text: items.length ? "Nothing matches those filters." : "No articles yet. Choose New article to write the first one." })); return; }
+      if (!rows.length) { table.appendChild(h("p", { class: "note", text: items.length ? "Nothing matches those filters." : "No stories yet. Choose New story to write the first one." })); return; }
       table.appendChild(h("table", { class: "nr__table" }, [
-        h("thead", {}, [h("tr", {}, ["Title", "Status", "Section", "Author", "Assigned to", "Published", "Words", ""].map(function (t) { return h("th", { scope: "col", text: t }); }))]),
+        h("thead", {}, [h("tr", {}, ["Title", "Stage", "Next step", "Owner", "Due", "Section", "Words", ""].map(function (t) { return h("th", { scope: "col", text: t }); }))]),
         h("tbody", {}, rows.map(function (a) {
           return h("tr", {}, [
             h("td", {}, [h("a", { href: "#edit/" + a.id, text: a.title }), a.featured ? h("span", { class: "nr__pill", text: "Featured" }) : null]),
             h("td", {}, [h("span", { class: "nr__status nr__status--" + a.status, text: STAT(a.status) })]),
-            h("td", { text: (a.sectionName || "To choose") + (a.feature ? " \u00b7 " + a.feature : "") }), h("td", { text: a.author || "" }),
-            h("td", { text: (a.assigned || []).join(", ") }),
-            h("td", { text: a.publishAt ? fmt(a.publishAt) : a.planMonth ? issueLabel(a.planMonth) : "" }), h("td", { text: String(a.words || 0) }),
+            h("td", { class: a.blocker ? "nr__blocked" : "", text: nextAction(a) }),
+            h("td", { text: (a.assigned || []).join(", ") || a.author || "" }),
+            h("td", { text: a.status === "published" && a.publishAt ? fmt(a.publishAt) : dueText(a) }),
+            h("td", { text: (a.sectionName || "To choose") + (a.feature ? " \u00b7 " + a.feature : "") }), h("td", { text: String(a.words || 0) }),
             h("td", {}, [a.status === "published" || a.status === "scheduled" ? h("button", { type: "button", class: "linkbtn", text: "Copy link", onclick: function () { copyLink(a.url); } }) : null]),
           ]);
         })),
@@ -837,7 +956,7 @@
     var group = function (title, kids, open) { return h("details", { class: "nr__group", open: open }, [h("summary", { text: title })].concat(kids)); };
 
     form.appendChild(h("div", { class: "nr__head" }, [
-      h("h1", { text: a.id ? "Editing" : "New article" }),
+      h("h1", { text: a.id ? "Editing" : "New story" }),
       h("div", { class: "nr__actions" }, [saveState,
         h("label", { class: "btn btn--ink", for: "docx-in", text: "Import a Word file" }), importer,
         a.id ? h("button", { type: "button", class: "btn btn--ink", text: "Preview", onclick: preview }) : null,
@@ -886,6 +1005,12 @@
           "Photo 1, the lead photo, with caption and credit", "Opinion label (opinion pieces only) and the summary",
           "The article, with photos 2 to " + PMAX + " spaced evenly through it", "Investigative parts, sources and documents, corrections",
           "About the author, the other parts of the series, related reporting", "Support the newsroom"].map(function (t) { return h("li", { text: t }); }))]),
+        group("Workflow (private)", [
+          h("div", { class: "row2" }, [field("Due date", I("dueDate", a.dueDate, { type: "date" })), field("Blocked by (leave empty when nothing is)", I("blocker", a.blocker, { maxlength: 200, placeholder: "e.g. Waiting on photo permission" }))]),
+          field("Monday item link", I("mondayUrl", a.mondayUrl, { type: "url", placeholder: "https://dbw-news.monday.com/boards/\u2026" }), "Tasks, deadlines and follow-ups stay in Monday; paste the matching item\u2019s link here so each side points to the other."),
+          a.mondayUrl ? h("p", { class: "fine" }, [h("a", { href: a.mondayUrl, target: "_blank", rel: "noopener", text: "Open the Monday item" })]) : null,
+          a.id ? h("p", { class: "fine", text: "Story ID for Monday: " + a.id }) : null,
+        ], true),
         group("Bylines and assignment", [
           isEditor() && SETUP.staff && SETUP.staff.length ? field("Assigned to", assignBox, "Assigned writers see this story in their Articles list and can write it. To add someone, create their login in the Staff tab.") : null,
           field("Author (as printed on the story)", I("author", a.author || (a.id ? "" : ME.name))), field("Contributing authors", I("contributors", a.contributors)), field("About the author", T("authorBio", a.authorBio || (a.id ? "" : ME.bio), 3))], isEditor()),
@@ -930,6 +1055,7 @@
         assignees: isEditor() && SETUP.staff && SETUP.staff.length ? checked(assignBox) : undefined,
         tags: v("tags").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"),
+        dueDate: v("dueDate"), blocker: v("blocker"), mondayUrl: v("mondayUrl"),
         related: v("related").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         featured: form.featured ? form.featured.checked : a.featured, breaking: form.breaking ? form.breaking.checked : a.breaking,
         status: v("status"), publishAt: v("publishAt") ? new Date(v("publishAt")).toISOString() : "", image: pics[0] || null, photos: pics.slice(1),
@@ -1051,9 +1177,11 @@
   /* ---------- Issues & themes ---------- */
   /* ---------- future issues (home page and Magazine page on dbw-news.com) ---------- */
   function viewFuture(view) {
-    view.appendChild(h("h1", { text: "Future issues" }));
+    view.appendChild(h("h1", { text: "Future issues (public)" }));
     view.appendChild(h("p", { class: "note", text: "The issues coming next, shown under the current issue on the dbw-news.com home page and Magazine page, in this order. Upload each cover, then Save. Changes reach the live site within about a minute. When an issue comes out, remove it here." }));
     var list = [], box = h("div"), saveBtn;
+    var planFor = function (m) { return (SETUP.issues || []).filter(function (p) { return p.month === m && p.title; })[0]; };
+    view.appendChild(h("p", { class: "fine", text: "This is the public listing readers see. The Issue plan holds each month\u2019s theme and private notes; use \u201cFill title from the issue plan\u201d so you don\u2019t type the theme twice." }));
     var LIVE = "https://dbw-news.com";
     var src = function (c) { return /^\/covers\//.test(c || "") ? LIVE + c : c; }; // shipped covers live on the main site
     function postFile(file) {
@@ -1087,6 +1215,7 @@
           ])]),
           inp("title", "Title"), inp("about", "Description", null, true), inp("alt", "Cover description for blind readers (optional)", null, false, "Left empty, the site uses the month, issue number and title."),
           h("div", { class: "nr__actions" }, [
+            planFor(x.month) ? h("button", { type: "button", class: "linkbtn", text: "Fill title from the issue plan", onclick: function () { var pl = planFor(x.month); x.title = pl.title; if (!x.about && pl.description) x.about = pl.description; dirty = true; draw(); } }) : null,
             i > 0 ? h("button", { type: "button", class: "linkbtn", text: "Move up", onclick: function () { var t = list[i - 1]; list[i - 1] = x; list[i] = t; dirty = true; draw(); } }) : null,
             h("button", { type: "button", class: "linkbtn linkbtn--red", text: "Remove", onclick: function () { if (confirm("Remove " + label0() + " from Future issues?")) { list.splice(i, 1); dirty = true; draw(); } } }),
           ])]));
@@ -1113,7 +1242,7 @@
   }
 
   function viewIssues(view) {
-    view.appendChild(h("h1", { text: "Issues & themes" }));
+    view.appendChild(h("h1", { text: "Issue plan" }));
     view.appendChild(h("p", { class: "note", text: "One issue per month, with its theme. Every article's Issue drop-down lists these. The title and subtitle can show on published articles (\u201cFrom the January 2027 issue: Who Taught You?\u201d); the private notes never do." }));
     var list = (SETUP.issues || []).map(function (x) { return Object.assign({}, x); });
     var box = h("div");
@@ -1205,7 +1334,7 @@
       h("p", { class: "fine", "data-keep": "", hidden: true, text: "Changing an existing day: leave the graphic empty to keep the one already up." }),
       field("The paragraph under it", h("textarea", { name: "text", rows: 8, maxlength: 3000, placeholder: "Leave a blank line between paragraphs." })),
       field("Describe the graphic for blind readers (optional)", h("input", { name: "alt", maxlength: 400 })),
-      h("div", { class: "nr__actions" }, [h("button", { type: "submit", class: "btn", text: "Put it up" }), h("button", { type: "button", class: "btn btn--ink", text: "Start a new day", onclick: reset })]),
+      h("div", { class: "nr__actions" }, [h("button", { type: "submit", class: "btn", text: "Save: shows on its date" }), h("button", { type: "button", class: "btn btn--ink", text: "Start a new day", onclick: reset })]),
     ]);
     function reset() { f.reset(); f.date.value = todayET(); keepPhoto = false; $("[data-keep]", f).hidden = true; $("[data-hhead]", f).textContent = "Add a day"; }
     f.addEventListener("submit", function (e) {
@@ -1288,7 +1417,7 @@
     var t = SETUP.taxonomy;
     var topics = h("textarea", { rows: 16, text: t.topics.map(function (x) { return x.name; }).join("\n") });
     var places = h("textarea", { rows: 8, text: t.places.map(function (x) { return x.name; }).join("\n") });
-    var f = h("form", { class: "formbox" }, [h("h1", { text: "Topics and places" }),
+    var f = h("form", { class: "formbox" }, [h("h1", { text: "Sections & topics" }),
       h("p", { class: "note", text: "One per line. These are tags for search and filtering; they do not add menu items. Renaming a topic does not retag stories already tagged with the old name." }),
       field("Topics", topics), field("Places (states, counties, cities, National, International)", places), h("button", { type: "submit", class: "btn", text: "Save" })]);
     f.addEventListener("submit", function (e) {
@@ -1301,7 +1430,7 @@
 
   /* ---------- volunteer positions ---------- */
   function viewVolunteer(view, id) {
-    view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Volunteer positions" }), h("span", { class: "nr__actions" }, [
+    view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Volunteer listings" }), h("span", { class: "nr__actions" }, [
       h("button", { type: "button", class: "btn btn--ink", text: "Load the 15 positions as drafts", onclick: function () {
         api("/api/volunteer", { action: "seed" }).then(function (d) { toast("Added " + d.added.length + "; " + d.skipped.length + " were already here."); route(); }).catch(function (x) { toast(x.message, true); });
       } }),
@@ -1395,7 +1524,7 @@
 
   /* ---------- staff accounts ---------- */
   function viewStaff(view) {
-    view.appendChild(h("h1", { text: "Staff accounts" }));
+    view.appendChild(h("h1", { text: "Newsroom accounts" }));
     view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else. Editors approve, schedule and publish. Journalists write and send work for review and fact-checking. Contributing writers write their own drafts and submit them. Research assistants can plan and draft only. Only editors and administrators can publish." }));
     var box = h("div"), formBox = h("div"); view.appendChild(box); view.appendChild(formBox);
     function load() {
