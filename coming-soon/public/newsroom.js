@@ -1593,5 +1593,14 @@
     view.appendChild(f);
   }
 
+  // The newsroom ran on a preview copy until Dec. 22, 2026, then moved to dbw-news.com.
+  // Anyone who opens the old address is sent on, so no one works in the old copy.
+  if (location.hostname.indexOf("newsroom-preview--") === 0) {
+    root.textContent = "";
+    root.appendChild(h("div", { class: "formbox" }, [h("h1", { text: "The newsroom has moved" }),
+      h("p", { text: "The DBW Newsroom now lives on the main site. Sign in there with the same email and password; your stories and assignments came with it." }),
+      h("a", { class: "btn", href: "https://dbw-news.com/staff", text: "Go to the newsroom" })]));
+    return;
+  }
   api("/api/staff", { action: "me" }).then(start).catch(function () { showGate(); });
 })();
