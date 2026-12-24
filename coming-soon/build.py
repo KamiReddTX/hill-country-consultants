@@ -237,46 +237,49 @@ BAR = """<header class="bar dark">
 </header>
 """
 
-FOOT = """<footer class="dark">
-  <div class="foot">
-    <strong>DBW News</strong>
-    <nav class="foot__links" aria-label="About DBW News">
-      <a href="about.html">About</a>
-      <a href="standards.html">Our Standards</a>
-      <a href="standards.html#corrections">Corrections</a>
-      <a href="about.html#funding">How We&rsquo;re Funded</a>
-      <a href="about.html#public-documents">Public Documents</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="about.html#contact">Contact</a>
-      <a href="donate.html">Support DBW</a>
-    </nav>
-    <nav class="foot__links" aria-label="Get involved">
-      <a href="her-flowers.html">Her Flowers</a>
-      <a href="she-showed-up.html">She Showed Up</a>
-      <a href="be-featured.html">Be featured</a>
-      <a href="letters.html">DBW Letters</a>
-      <a href="write-for-us.html">Write for us</a>
-      <a href="get-involved.html#host">Host free copies</a>
-      <a href="advertise.html">Advertise</a>
-    </nav>
-    <nav class="foot__links foot__links--social" aria-label="Read, listen and follow">
-      <a href="today-in-history.html">Today in Black Women&rsquo;s History</a>
-      <a href="magazine.html">Magazine</a>
-      <a href="past-issues.html">Past issues</a>
-      <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Legacy article archive</a>
-      <a href="https://dbwmedia.substack.com/" rel="noopener">Substack</a>
-      <a href="https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph" rel="noopener">Podcast on Spotify</a>
-      <a href="https://www.youtube.com/@documentingblackwomanhood" rel="noopener">YouTube</a>
-      <a href="https://www.instagram.com/dbwnews" rel="noopener">Instagram @dbwnews</a>
-    </nav>
-    Dynamic Black Women Media, Inc. (formerly Dear Black Woman Media, Inc.) is a 501(c)(3) public charity (509(a)(2)). Contributions are tax-deductible to the extent allowed by law. EIN: 33-3726585. Published by Redd Ladys Chronicles Publishing &amp; Production.
-    <div class="foot__row">
-      <span><a href="mailto:info@dbw-news.com">info@dbw-news.com</a> &middot; <a href="tel:+14702361755">(470) 236-1755</a></span>
-      <a class="foot__staff" href="/staff" rel="nofollow">Staff login</a>
-    </div>
-  </div>
-</footer>
-"""
+# The footer, as data: the Website Editor (newsroom > Website > Navigation & footer) starts
+# from this, and netlify/lib/site-compose.mjs renders an edited copy in the same markup.
+FOOTER = {
+    "name": "DBW News",
+    "groups": [
+        {"label": "About DBW News", "links": [
+            ["About", "about.html"], ["Our Standards", "standards.html"], ["Corrections", "standards.html#corrections"],
+            ["How We\u2019re Funded", "about.html#funding"], ["Public Documents", "about.html#public-documents"],
+            ["Privacy", "privacy.html"], ["Contact", "about.html#contact"], ["Support DBW", "donate.html"]]},
+        {"label": "Get involved", "links": [
+            ["Her Flowers", "her-flowers.html"], ["She Showed Up", "she-showed-up.html"], ["Be featured", "be-featured.html"],
+            ["DBW Letters", "letters.html"], ["Write for us", "write-for-us.html"], ["Host free copies", "get-involved.html#host"],
+            ["Advertise", "advertise.html"]]},
+        {"label": "Read, listen and follow", "links": [
+            ["Today in Black Women\u2019s History", "today-in-history.html"], ["Magazine", "magazine.html"], ["Past issues", "past-issues.html"],
+            ["Legacy article archive", "https://chefkami.wixsite.com/dear-black-woman", True], ["Substack", "https://dbwmedia.substack.com/"],
+            ["Podcast on Spotify", "https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph"], ["YouTube", "https://www.youtube.com/@documentingblackwomanhood"],
+            ["Instagram @dbwnews", "https://www.instagram.com/dbwnews"]]},
+    ],
+    "legal": "Dynamic Black Women Media, Inc. (formerly Dear Black Woman Media, Inc.) is a 501(c)(3) public charity (509(a)(2)). Contributions are tax-deductible to the extent allowed by law. EIN: 33-3726585. Published by Redd Ladys Chronicles Publishing & Production.",
+    "email": "info@dbw-news.com",
+    "phone": "(470) 236-1755",
+}
+
+
+def footer_html(f) -> str:
+    e = lambda x: html.escape(x, quote=True)
+    out = '<footer class="dark">\n  <div class="foot">\n    <strong>{}</strong>\n'.format(e(f["name"]))
+    for i, g in enumerate(f["groups"]):
+        out += '    <nav class="foot__links{}" aria-label="{}">\n'.format(" foot__links--social" if i == len(f["groups"]) - 1 else "", e(g["label"]))
+        for l in g["links"]:
+            ext = l[1].startswith("http")
+            out += '      <a href="{}"{}{}>{}</a>\n'.format(e(l[1]), ' target="_blank"' if len(l) > 2 and l[2] else "", ' rel="noopener"' if ext else "", e(l[0]))
+        out += "    </nav>\n"
+    tel = "+1" + re.sub(r"\D", "", f["phone"]) if f.get("phone") else ""
+    out += "    {}\n".format(e(f["legal"]))
+    out += '    <div class="foot__row">\n      <span><a href="mailto:{0}">{0}</a>{1}</span>\n'.format(e(f["email"]),
+        ' &middot; <a href="tel:{}">{}</a>'.format(tel, e(f["phone"])) if tel else "")
+    out += '      <a class="foot__staff" href="/staff" rel="nofollow">Staff login</a>\n    </div>\n  </div>\n</footer>\n'
+    return out
+
+
+FOOT = footer_html(FOOTER)
 
 
 def build(src: pathlib.Path) -> None:
@@ -302,7 +305,7 @@ def build(src: pathlib.Path) -> None:
             '<a href="{}"{}>{}</a>'.format(href, ' aria-current="page"' if key == nav else "", label)
             for key, href, label in NAV
         )
-        out += BAR.format(links=links)
+        out += "<!--site:nav-->\n" + BAR.format(links=links) + "<!--/site:nav-->\n"
     body = body.replace("<!--GIVE-BUTTONS-->", give_buttons())
     # The apps show in the gift box until Stripe is connected, then move down here.
     body = body.replace("<!--OTHER-WAYS-->", other_ways() if "give-soon" not in give_buttons() else "")
@@ -315,7 +318,11 @@ def build(src: pathlib.Path) -> None:
     if name in DRAFTS:
         body = ('<div class="draft" role="note"><strong>Draft for review.</strong> This page is not approved for publication. '
                 'Items marked &ldquo;Decision needed&rdquo; are open questions for DBW.</div>\n') + body
-    out += body.rstrip() + "\n\n" + ("" if app else FOOT)
+    if app:
+        out += body.rstrip() + "\n\n"
+    else:
+        # The regions the Website Editor may change (see netlify/lib/site-compose.mjs).
+        out += "<!--site:body-->\n" + body.strip() + "\n<!--/site:body-->\n\n<!--site:footer-->\n" + FOOT + "<!--/site:footer-->\n"
     uses_form = "data-dbw-form" in body
     if uses_form:
         out += '<script src="form.js"></script>\n'
@@ -345,6 +352,42 @@ def build(src: pathlib.Path) -> None:
     print("built", name)
 
 
+# The pages the Website Editor lists (newsroom > Website > Pages). Story pages (/articles/...)
+# stay with the story editor; volunteer and staff pages are left out.
+EDITOR_PAGES = [
+    ("/", "Home page", "Main pages"), ("/about", "About", "Main pages"), ("/magazine", "Magazine", "Main pages"),
+    ("/past-issues", "Past issues", "Main pages"), ("/today-in-history", "Today in Black Women\u2019s History", "Main pages"),
+    ("/donate", "Donate", "Main pages"), ("/get-involved", "Get Involved", "Main pages"), ("/advertise", "Advertise", "Main pages"),
+    ("/standards", "Our Standards", "Policies"), ("/privacy", "Privacy", "Policies"),
+    ("/write-for-us", "Write for Us", "Contributor and reader pages"), ("/letters", "DBW Letters", "Contributor and reader pages"),
+    ("/her-flowers", "Her Flowers", "Contributor and reader pages"), ("/she-showed-up", "She Showed Up", "Contributor and reader pages"),
+    ("/be-featured", "Be Featured", "Contributor and reader pages"),
+    ("/news", "News", "News sections"), ("/the-long-look", "The Long Look", "News sections"), ("/leadership", "Leadership", "News sections"),
+    ("/money-business", "Money & Business", "News sections"), ("/health-wellness", "Health & Wellness", "News sections"),
+    ("/education-career", "Education & Career", "News sections"), ("/culture", "Culture", "News sections"),
+    ("/history-heritage", "History & Heritage", "News sections"), ("/my-two-cents", "My Two Cents", "News sections"),
+    ("/search", "Search", "News sections"),
+]
+
+
+def site_json() -> None:
+    """public/_site/site.json: the editor's page list and the menu and footer as built.
+    public/site-compose.mjs: the page assembly, for the editor's previews."""
+    import json, shutil
+    key = lambda p: "home" if p == "/" else p.strip("/").replace("/", "__")
+    group = {}
+    for page, g in NAV_GROUP.items():
+        group.setdefault(g, []).append("/" + page)
+    nav = {"links": [{"label": html.unescape(label), "href": href, "also": sorted(group.get(k, []))} for k, href, label in NAV],
+           "support": {"label": "Support DBW", "href": "donate.html"}}
+    footer = dict(FOOTER, groups=[{"label": g["label"], "links": [{"label": l[0], "href": l[1], "newTab": bool(len(l) > 2 and l[2])} for l in g["links"]]} for g in FOOTER["groups"]])
+    data = {"pages": [{"key": key(p), "path": p, "name": n, "group": g} for p, n, g in EDITOR_PAGES], "nav": nav, "footer": footer}
+    (ROOT / "public" / "_site").mkdir(exist_ok=True)
+    (ROOT / "public" / "_site" / "site.json").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    shutil.copyfile(ROOT / "netlify" / "lib" / "site-compose.mjs", ROOT / "public" / "site-compose.mjs")
+    print("built _site/site.json")
+
+
 def robots() -> None:
     """robots.txt. The sitemap itself (/sitemap.xml) is made by netlify/functions/sitemap.mjs,
     so it can list published stories; the build no longer writes one."""
@@ -362,3 +405,4 @@ if __name__ == "__main__":
     for page in pages:
         build(page)
     robots()
+    site_json()

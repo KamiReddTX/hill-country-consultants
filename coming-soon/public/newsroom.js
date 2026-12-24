@@ -107,10 +107,15 @@
     [null, [["today", "Today"]]],
     ["Stories", [["articles", "Stories"], ["series", "Series"], ["history", "Today in History", true]]],
     ["Magazine", [["issues", "Issue plan", true], ["future", "Future issues (public)", true]]],
-    ["Website", [["pages", "Pages"], ["home", "Home page", true], ["topics", "Sections & topics", true], ["volunteer", "Volunteer listings", true]]],
+    ["Website", [["pages", "Pages", "site"], ["sitewide", "Menu, footer & style", "admin"], ["assets", "Images & graphics", "site"], ["home", "Home page story blocks", true], ["topics", "Sections & topics", true], ["volunteer", "Volunteer listings", true]]],
     ["System admin", [["staff", "Newsroom accounts", "admin"]]],
   ];
-  var allowed = function (t) { return !(t[2] === true && !isEditor()) && !(t[2] === "admin" && ME.role !== "admin"); };
+  // Graphic designers see only the Website Editor ("site"); "site" is also open to editors and administrators.
+  var allowed = function (t) {
+    if (ME.role === "designer") return t[2] === "site";
+    if (t[2] === "site") return isEditor();
+    return !(t[2] === true && !isEditor()) && !(t[2] === "admin" && ME.role !== "admin");
+  };
   function start(d) {
     ME = d.user;
     $("[data-gate]").hidden = true; $("[data-app]").hidden = false;
@@ -118,7 +123,7 @@
     document.addEventListener("click", function (e) { var m = $(".nr__user"); if (m && m.open && !m.contains(e.target)) m.open = false; });
     var mb = $("[data-menubtn]");
     if (mb) mb.addEventListener("click", function () { var open = mb.getAttribute("aria-expanded") !== "true"; mb.setAttribute("aria-expanded", String(open)); $("[data-tabs]").classList.toggle("is-open", open); });
-    api("/api/articles", { action: "setup" }).then(function (s) {
+    (ME.role === "designer" ? Promise.resolve({ series: [], issues: [], sections: [], statuses: [], taxonomy: { topics: [], places: [] } }) : api("/api/articles", { action: "setup" })).then(function (s) {
       SETUP = s;
       var tabs = $("[data-tabs]"); tabs.textContent = "";
       MENU.forEach(function (g) {
@@ -136,10 +141,11 @@
   window.addEventListener("hashchange", function () { route(); });
   function route() {
     if (!SETUP) return;
-    var parts = (location.hash.slice(1) || "today").split("/");
+    var parts = (location.hash.slice(1) || (ME.role === "designer" ? "pages" : "today")).split("/");
+    if (ME.role === "designer" && ["pages", "assets", "account"].indexOf(parts[0]) < 0) parts = ["pages"];
     var um = $(".nr__user"); if (um) um.open = false;
     var mbtn = $("[data-menubtn]"); if (mbtn) { mbtn.setAttribute("aria-expanded", "false"); $("[data-tabs]").classList.remove("is-open"); }
-    if (dirty && route.last && route.last !== location.hash && route.last.indexOf("#edit") === 0) {
+    if (dirty && route.last && route.last !== location.hash && (route.last.indexOf("#edit") === 0 || route.last.indexOf("#pages/") === 0 || route.last.indexOf("#sitewide") === 0)) {
       if (!confirm("Leave without saving your changes?")) { history.replaceState(null, "", route.last); return; }
       dirty = false;
     }
@@ -148,13 +154,15 @@
     $$("[data-tab]").forEach(function (a) { a.toggleAttribute("aria-current", a.getAttribute("data-tab") === (here === undefined ? parts[0] : here)); });
     var view = $("[data-view]"); view.textContent = "";
     var item = null; MENU.forEach(function (g) { g[1].forEach(function (t) { if (t[0] === parts[0]) item = t; }); });
+    if (!item && parts[0] !== "account" && ME.role === "designer") item = ["pages", "Pages", "site"];
     if (item && !allowed(item)) {
       view.appendChild(h("h1", { text: item[1] }));
       view.appendChild(h("p", { class: "nr__notice", text: "This part of the newsroom is not part of your role. " + (item[2] === "admin" ? "An administrator" : "An editor or administrator") + " can make these changes." }));
+      if (ME.role === "designer") view.lastChild.textContent = "Your account works on the website pages assigned to you and the image library.";
       view.appendChild(h("p", {}, [h("a", { href: "#today", text: "Back to Today" })]));
       return;
     }
-    var fn = { today: viewToday, pages: viewPages, articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, future: viewFuture, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewToday;
+    var fn = { today: viewToday, pages: siteView("viewPages"), sitewide: siteView("viewSitewide"), assets: siteView("viewAssets"), articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, future: viewFuture, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewToday;
     fn(view, parts[1]);
   }
 
@@ -235,41 +243,21 @@
     }).catch(function (e) { box.textContent = ""; box.appendChild(h("p", { class: "nr__bad", text: e.message })); });
   }
 
-  /* ---------- Website / Pages: what can be edited here ---------- */
-  // Each public page, what the dashboard can change on it, who can, and what Save does. Pages
-  // without an editor here change only in the site's code.
-  var PAGES = [
-    ["Home page", "/", [
-      ["Featured stories and block order", "home", true, "Saved in the dashboard; published stories show right away."],
-      ["Today in Black Women\u2019s History (newest day)", "history", true, "Live on the entry\u2019s date (Atlanta time)."],
-      ["Future issues", "future", true, "Live on dbw-news.com within about a minute of saving."]]],
-    ["Magazine", "/magazine", [["Future issues", "future", true, "Live on dbw-news.com within about a minute of saving."]]],
-    ["Today in Black Women\u2019s History", "/today-in-history", [["Every day\u2019s graphic and paragraph", "history", true, "Live on the entry\u2019s date (Atlanta time)."]]],
-    ["Story pages", "/articles/\u2026", [["The story itself: text, photos, credits, labels", "articles", false, "Writers save drafts and send them to the editor, which locks the story. Editors approve it or return it for edits. It goes live only when a designated publisher (or an administrator) schedules or publishes it."]]],
-    ["Section pages and Search", "/news, /the-long-look\u2026", [["Which stories are listed (published stories in that section)", "articles", false, "Follows each story\u2019s section and publish state."],
-      ["Topic and place names", "topics", true, "Labels used for filtering and search."]]],
-    ["Series pages", "/series/\u2026", [["Series title, description and order", "series", true, "Saved in the dashboard; only published parts show to readers."]]],
-    ["Volunteer listings", "", [["Positions, openings and status", "volunteer", true, "Managed here; the public volunteer page is not on dbw-news.com yet."]]],
-  ];
-  var CODE_ONLY = ["Donate", "About", "Our Standards", "Privacy", "Get Involved", "Her Flowers", "She Showed Up", "Be Featured", "DBW Letters", "Write for Us", "Advertise", "Past issues", "The January issue text on the home page and Magazine page", "Menus and footer"];
-  function viewPages(view) {
-    view.appendChild(h("h1", { text: "Pages" }));
-    view.appendChild(h("p", { class: "note", text: "What you can change on the public site from here, and what happens when you save. \u201cEdit\u201d shows only where your role can make the change." }));
-    var preview = !/^(www\.)?dbw-news\.com$/.test(location.hostname);
-    if (preview) view.appendChild(h("p", { class: "nr__notice", text: "You are on the preview copy of the newsroom. Here, stories, the home page, topics, series and volunteer listings save to the preview only. Today in History and Future issues save to dbw-news.com." }));
-    PAGES.forEach(function (pg) {
-      view.appendChild(h("section", { class: "nr__pageinv" }, [
-        h("div", { class: "sec__head" }, [h("h2", { text: pg[0] }), !pg[1] ? h("span", { class: "fine", text: "Not public yet" }) : /\u2026/.test(pg[1]) ? h("span", { class: "fine", text: pg[1] }) : h("a", { class: "go", href: pg[1], target: "_blank", rel: "noopener", text: "View live page" })]),
-        h("ul", { class: "nr__invlist" }, pg[2].map(function (e) {
-          var can = e[2] ? isEditor() : true;
-          return h("li", {}, [h("div", {}, [h("strong", { text: e[0] }), h("span", { class: "fine", text: e[3] })]),
-            can ? h("a", { class: "btn btn--ink nr__editbtn", href: "#" + e[1], text: "Edit" }) : h("span", { class: "fine", text: "Editors and administrators" })]);
-        })),
-      ]));
-    });
-    view.appendChild(h("section", { class: "nr__pageinv" }, [h("h2", { text: "Not editable here" }),
-      h("p", { class: "fine", text: CODE_ONLY.join(" \u00b7 ") }),
-      h("p", {}, ["These pages change in the site\u2019s code and go live with a site update. To request a change, ", h("a", { href: "mailto:info@dbw-news.com?subject=Website%20change%20request", text: "email info@dbw-news.com" }), " with the page and the exact wording."])]));
+  /* ---------- Website: the Website Editor (public/site-editor.mjs) ---------- */
+  var siteMod = null;
+  function siteCtx() {
+    return { h: h, api: api, upload: upload, shrink: shrink, toast: toast, field: field, select: select, ME: ME,
+      setDirty: function (v) { dirty = v; }, reload: function () { dirty = false; route.last = null; route(); },
+      esc: function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); },
+      unesc: function (t) { var d = document.createElement("textarea"); d.innerHTML = t; return d.value; } };
+  }
+  function siteView(name) {
+    return function (view, arg) {
+      view.appendChild(h("p", { class: "fine", text: "Loading the Website Editor\u2026" }));
+      (siteMod ? Promise.resolve(siteMod) : import("/site-editor.mjs?v=1").then(function (m) { siteMod = m; return m; })).then(function (m) {
+        view.textContent = ""; return m[name](view, arg, siteCtx());
+      }).catch(function (e) { view.textContent = ""; view.appendChild(h("p", { class: "nr__notice", text: "The Website Editor could not load: " + e.message })); });
+    };
   }
 
   /* ---------- the article list ---------- */
@@ -1552,13 +1540,13 @@
   /* ---------- staff accounts ---------- */
   function viewStaff(view) {
     view.appendChild(h("h1", { text: "Newsroom accounts" }));
-    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else, and can publish. Editors approve stories and return them for edits; only editors marked Designated publisher can schedule and publish. Journalists and contributing writers write and send stories to the editor, which locks them until the editor returns them. Research assistants can plan and draft only. Photographers and administrative assistants don\u2019t need accounts: photos come through Monday." }));
+    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else, and can publish. Editors approve stories and return them for edits; only editors marked Designated publisher can schedule and publish. Journalists and contributing writers write and send stories to the editor, which locks them until the editor returns them. Research assistants can plan and draft only. Graphic designers work only in the Website Editor, on the pages you assign them: they save drafts and upload images, and an administrator publishes. Only administrators change the menu, footer, colors and fonts, or publish website pages. Photographers and administrative assistants don\u2019t need accounts: photos come through Monday." }));
     var box = h("div"), formBox = h("div"); view.appendChild(box); view.appendChild(formBox);
     function load() {
       api("/api/staff", { action: "users" }).then(function (d) {
         box.textContent = "";
         box.appendChild(h("table", { class: "nr__table" }, [h("tbody", {}, d.users.map(function (u) {
-          return h("tr", {}, [h("td", { text: u.name }), h("td", { text: u.email }), h("td", { text: u.roleName + (u.role === "editor" && u.publisher ? " \u00b7 Publisher" : "") + (u.disabled ? " (turned off)" : "") }),
+          return h("tr", {}, [h("td", { text: u.name }), h("td", { text: u.email }), h("td", { text: u.roleName + (u.role === "editor" && u.publisher ? " \u00b7 Publisher" : "") + (u.role === "designer" ? " \u00b7 " + (u.sitePages || []).length + " page" + ((u.sitePages || []).length === 1 ? "" : "s") : "") + (u.disabled ? " (turned off)" : "") }),
             h("td", {}, [h("button", { type: "button", class: "linkbtn", text: "Edit", onclick: function () { edit(u, d.roles); } }),
               h("button", { type: "button", class: "linkbtn", text: "Sign out everywhere", onclick: function () { api("/api/staff", { action: "signOutEverywhere", id: u.id }).then(function () { toast("Signed out."); }); } })])]);
         }))]));
@@ -1572,12 +1560,21 @@
         field("Role", select("role", Object.keys(roles).map(function (k) { return [k, roles[k].name]; }), u.role)),
         field("Short biography (offered under their articles)", h("textarea", { name: "bio", rows: 3, text: u.bio || "" })),
         field(u.id ? "New password (leave empty to keep theirs)" : "Starting password (12 or more characters; share it privately)", h("input", { name: "password", type: "text", autocomplete: "off" })),
+        h("fieldset", { class: "nr__sitepages", "data-siterow": "" }, [h("legend", { text: "Website pages this graphic designer may edit (drafts only; an administrator publishes)" }), h("div", { "data-sitepages": "" }, [h("p", { class: "fine", text: "Loading pages\u2026" })])]),
         h("label", { class: "check", "data-pubrow": "" }, [h("input", { type: "checkbox", name: "publisher", checked: u.role === "editor" && u.publisher }), h("span", { text: " Designated publisher: can schedule and publish stories (editors only; administrators always can)" })]),
         h("label", { class: "check" }, [h("input", { type: "checkbox", name: "disabled", checked: u.disabled }), h("span", { text: " Turn this account off" })]),
         h("button", { type: "submit", class: "btn", text: "Save" })]);
+      var siteRow = $("[data-siterow]", f), pubRow = $("[data-pubrow]", f);
+      var syncRole = function () { siteRow.hidden = f.role.value !== "designer"; pubRow.hidden = f.role.value !== "editor"; };
+      f.role.addEventListener("change", syncRole); syncRole();
+      api("/api/site", { action: "overview" }).then(function (ov) {
+        var box = $("[data-sitepages]", f); box.textContent = "";
+        box.appendChild(checks("sitePages", ov.pages.map(function (p) { return [p.key, p.name + " (" + p.path + ")"]; }), u.sitePages || []));
+      }).catch(function () { $("[data-sitepages]", f).textContent = "The page list could not load."; });
       f.addEventListener("submit", function (e) {
         e.preventDefault();
-        api("/api/staff", { action: "saveUser", id: u.id, name: f.name.value, email: f.email.value, role: f.role.value, bio: f.bio.value, password: f.password.value, disabled: f.disabled.checked, publisher: f.role.value === "editor" && f.publisher.checked })
+        var sp = $("[data-checks=sitePages]", f);
+        api("/api/staff", { action: "saveUser", id: u.id, name: f.name.value, email: f.email.value, role: f.role.value, bio: f.bio.value, password: f.password.value, disabled: f.disabled.checked, publisher: f.role.value === "editor" && f.publisher.checked, sitePages: f.role.value === "designer" && sp ? checked(sp) : [] })
           .then(function () { toast("Saved."); formBox.textContent = ""; load(); }).catch(function (x) { toast(x.message, true); });
       });
       formBox.appendChild(f);

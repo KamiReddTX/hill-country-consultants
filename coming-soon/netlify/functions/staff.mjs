@@ -87,6 +87,9 @@ export default async (req, context) => {
       ...(existing || { id: newId(), createdAt: new Date().toISOString() }),
       name, email, role, bio: clean(body.bio, 1500), disabled: !!body.disabled,
       publisher: role === "editor" && body.publisher === true, // administrators always publish
+      // Graphic designers: the website pages they may draft (page keys from the editor's list).
+      sitePages: role === "designer" && Array.isArray(body.sitePages)
+        ? [...new Set(body.sitePages.map((k) => clean(k, 80)).filter((k) => /^[a-z0-9_-]+$/.test(k)))].slice(0, 100) : [],
       ...(pw ? { password: hashPassword(pw), sessionsAfter: Date.now() } : {}),
       ...(body.disabled && !existing?.disabled ? { sessionsAfter: Date.now() } : {}),
     };

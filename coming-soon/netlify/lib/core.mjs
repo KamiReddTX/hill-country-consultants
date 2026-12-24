@@ -56,6 +56,9 @@ export const ROLES = {
   journalist: { name: "Journalist", rank: 3 },
   contributor: { name: "Contributing Writer", rank: 2 },
   research: { name: "Research Assistant", rank: 1 },
+  // Website pages only: drafts on the pages an administrator assigns, and graphic assets.
+  // No stories, no publishing, no menus, footer, colors or fonts, no accounts.
+  designer: { name: "Graphic Designer", rank: 0 },
 };
 // What each role may do. Checked on the server for every request.
 export const CAN = {
@@ -66,6 +69,13 @@ export const CAN = {
   publish: (u) => u.role === "admin" || (u.role === "editor" && !!u.publisher),
   manageSite: (u) => ["admin", "editor"].includes(u.role), // series, topics, homepage, volunteers
   publishDocuments: (u) => ["admin", "editor"].includes(u.role),
+  newsroom: (u) => u.role !== "designer", // stories, history, issues, volunteers
+  // The Website Editor. Drafts: administrators and editors on every page, designers on the
+  // pages assigned to them. Publishing, rollback, new pages, menus, footer and theme: administrators.
+  editSitePage: (u, key) => ["admin", "editor"].includes(u.role) || (u.role === "designer" && (u.sitePages || []).includes(key)),
+  siteGlobals: (u) => u.role === "admin",
+  publishSite: (u) => u.role === "admin",
+  siteAssets: (u) => ["admin", "editor", "designer"].includes(u.role),
 };
 // The statuses each role may set on an article it may edit.
 // Writers may change a story only while it is in one of these stages. Sending it to the
@@ -75,6 +85,7 @@ export const STATUS_BY_ROLE = {
   research: ["planned", "in-research", "in-progress", "draft"],
   contributor: ["planned", "in-research", "in-progress", "draft", "pending-review"],
   journalist: ["planned", "in-research", "in-progress", "draft", "pending-review"],
+  designer: [],
   editor: null, // every status
   admin: null,
 };
@@ -138,6 +149,7 @@ export async function staff(req, st) {
   return u;
 }
 export const publicUser = (u) => u && ({ id: u.id, name: u.name, email: u.email, role: u.role, roleName: ROLES[u.role]?.name, bio: u.bio || "", disabled: !!u.disabled,
+  sitePages: u.role === "designer" ? u.sitePages || [] : undefined,
   publisher: u.role === "admin" || (u.role === "editor" && !!u.publisher) });
 
 /** Old single desk passcode (history desk), used once to create the first administrator. */

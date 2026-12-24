@@ -45,6 +45,7 @@ export default async (req, context) => {
   let b = {};
   try { b = await req.json(); } catch { return json({ error: "That did not arrive. Try again." }, 400); }
   const deny = (what) => json({ error: "Your role can't " + what + "." }, 403);
+  if (!CAN.newsroom(me)) return deny("open the newsroom's stories"); // graphic designers: website pages only
 
   switch (b.action) {
     case "setup": {

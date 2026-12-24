@@ -1,0 +1,332 @@
+{
+ "pages": [
+  {
+   "key": "home",
+   "path": "/",
+   "name": "Home page",
+   "group": "Main pages"
+  },
+  {
+   "key": "about",
+   "path": "/about",
+   "name": "About",
+   "group": "Main pages"
+  },
+  {
+   "key": "magazine",
+   "path": "/magazine",
+   "name": "Magazine",
+   "group": "Main pages"
+  },
+  {
+   "key": "past-issues",
+   "path": "/past-issues",
+   "name": "Past issues",
+   "group": "Main pages"
+  },
+  {
+   "key": "today-in-history",
+   "path": "/today-in-history",
+   "name": "Today in Black Women’s History",
+   "group": "Main pages"
+  },
+  {
+   "key": "donate",
+   "path": "/donate",
+   "name": "Donate",
+   "group": "Main pages"
+  },
+  {
+   "key": "get-involved",
+   "path": "/get-involved",
+   "name": "Get Involved",
+   "group": "Main pages"
+  },
+  {
+   "key": "advertise",
+   "path": "/advertise",
+   "name": "Advertise",
+   "group": "Main pages"
+  },
+  {
+   "key": "standards",
+   "path": "/standards",
+   "name": "Our Standards",
+   "group": "Policies"
+  },
+  {
+   "key": "privacy",
+   "path": "/privacy",
+   "name": "Privacy",
+   "group": "Policies"
+  },
+  {
+   "key": "write-for-us",
+   "path": "/write-for-us",
+   "name": "Write for Us",
+   "group": "Contributor and reader pages"
+  },
+  {
+   "key": "letters",
+   "path": "/letters",
+   "name": "DBW Letters",
+   "group": "Contributor and reader pages"
+  },
+  {
+   "key": "her-flowers",
+   "path": "/her-flowers",
+   "name": "Her Flowers",
+   "group": "Contributor and reader pages"
+  },
+  {
+   "key": "she-showed-up",
+   "path": "/she-showed-up",
+   "name": "She Showed Up",
+   "group": "Contributor and reader pages"
+  },
+  {
+   "key": "be-featured",
+   "path": "/be-featured",
+   "name": "Be Featured",
+   "group": "Contributor and reader pages"
+  },
+  {
+   "key": "news",
+   "path": "/news",
+   "name": "News",
+   "group": "News sections"
+  },
+  {
+   "key": "the-long-look",
+   "path": "/the-long-look",
+   "name": "The Long Look",
+   "group": "News sections"
+  },
+  {
+   "key": "leadership",
+   "path": "/leadership",
+   "name": "Leadership",
+   "group": "News sections"
+  },
+  {
+   "key": "money-business",
+   "path": "/money-business",
+   "name": "Money & Business",
+   "group": "News sections"
+  },
+  {
+   "key": "health-wellness",
+   "path": "/health-wellness",
+   "name": "Health & Wellness",
+   "group": "News sections"
+  },
+  {
+   "key": "education-career",
+   "path": "/education-career",
+   "name": "Education & Career",
+   "group": "News sections"
+  },
+  {
+   "key": "culture",
+   "path": "/culture",
+   "name": "Culture",
+   "group": "News sections"
+  },
+  {
+   "key": "history-heritage",
+   "path": "/history-heritage",
+   "name": "History & Heritage",
+   "group": "News sections"
+  },
+  {
+   "key": "my-two-cents",
+   "path": "/my-two-cents",
+   "name": "My Two Cents",
+   "group": "News sections"
+  },
+  {
+   "key": "search",
+   "path": "/search",
+   "name": "Search",
+   "group": "News sections"
+  }
+ ],
+ "nav": {
+  "links": [
+   {
+    "label": "Magazine",
+    "href": "magazine.html",
+    "also": [
+     "/past-issues"
+    ]
+   },
+   {
+    "label": "Black Women’s History",
+    "href": "today-in-history.html",
+    "also": []
+   },
+   {
+    "label": "Get Involved",
+    "href": "get-involved.html",
+    "also": [
+     "/advertise",
+     "/be-featured",
+     "/her-flowers",
+     "/letters",
+     "/she-showed-up",
+     "/write-for-us"
+    ]
+   },
+   {
+    "label": "About",
+    "href": "about.html",
+    "also": [
+     "/privacy",
+     "/standards"
+    ]
+   }
+  ],
+  "support": {
+   "label": "Support DBW",
+   "href": "donate.html"
+  }
+ },
+ "footer": {
+  "name": "DBW News",
+  "groups": [
+   {
+    "label": "About DBW News",
+    "links": [
+     {
+      "label": "About",
+      "href": "about.html",
+      "newTab": false
+     },
+     {
+      "label": "Our Standards",
+      "href": "standards.html",
+      "newTab": false
+     },
+     {
+      "label": "Corrections",
+      "href": "standards.html#corrections",
+      "newTab": false
+     },
+     {
+      "label": "How We’re Funded",
+      "href": "about.html#funding",
+      "newTab": false
+     },
+     {
+      "label": "Public Documents",
+      "href": "about.html#public-documents",
+      "newTab": false
+     },
+     {
+      "label": "Privacy",
+      "href": "privacy.html",
+      "newTab": false
+     },
+     {
+      "label": "Contact",
+      "href": "about.html#contact",
+      "newTab": false
+     },
+     {
+      "label": "Support DBW",
+      "href": "donate.html",
+      "newTab": false
+     }
+    ]
+   },
+   {
+    "label": "Get involved",
+    "links": [
+     {
+      "label": "Her Flowers",
+      "href": "her-flowers.html",
+      "newTab": false
+     },
+     {
+      "label": "She Showed Up",
+      "href": "she-showed-up.html",
+      "newTab": false
+     },
+     {
+      "label": "Be featured",
+      "href": "be-featured.html",
+      "newTab": false
+     },
+     {
+      "label": "DBW Letters",
+      "href": "letters.html",
+      "newTab": false
+     },
+     {
+      "label": "Write for us",
+      "href": "write-for-us.html",
+      "newTab": false
+     },
+     {
+      "label": "Host free copies",
+      "href": "get-involved.html#host",
+      "newTab": false
+     },
+     {
+      "label": "Advertise",
+      "href": "advertise.html",
+      "newTab": false
+     }
+    ]
+   },
+   {
+    "label": "Read, listen and follow",
+    "links": [
+     {
+      "label": "Today in Black Women’s History",
+      "href": "today-in-history.html",
+      "newTab": false
+     },
+     {
+      "label": "Magazine",
+      "href": "magazine.html",
+      "newTab": false
+     },
+     {
+      "label": "Past issues",
+      "href": "past-issues.html",
+      "newTab": false
+     },
+     {
+      "label": "Legacy article archive",
+      "href": "https://chefkami.wixsite.com/dear-black-woman",
+      "newTab": true
+     },
+     {
+      "label": "Substack",
+      "href": "https://dbwmedia.substack.com/",
+      "newTab": false
+     },
+     {
+      "label": "Podcast on Spotify",
+      "href": "https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph",
+      "newTab": false
+     },
+     {
+      "label": "YouTube",
+      "href": "https://www.youtube.com/@documentingblackwomanhood",
+      "newTab": false
+     },
+     {
+      "label": "Instagram @dbwnews",
+      "href": "https://www.instagram.com/dbwnews",
+      "newTab": false
+     }
+    ]
+   }
+  ],
+  "legal": "Dynamic Black Women Media, Inc. (formerly Dear Black Woman Media, Inc.) is a 501(c)(3) public charity (509(a)(2)). Contributions are tax-deductible to the extent allowed by law. EIN: 33-3726585. Published by Redd Ladys Chronicles Publishing & Production.",
+  "email": "info@dbw-news.com",
+  "phone": "(470) 236-1755"
+ }
+}
