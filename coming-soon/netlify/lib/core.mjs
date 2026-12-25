@@ -70,12 +70,12 @@ export const CAN = {
   manageSite: (u) => ["admin", "editor"].includes(u.role), // series, topics, homepage, volunteers
   publishDocuments: (u) => ["admin", "editor"].includes(u.role),
   newsroom: (u) => u.role !== "designer", // stories, history, issues, volunteers
-  // The Website Editor. Drafts: administrators and editors on every page, designers on the
-  // pages assigned to them. Publishing, rollback, new pages, menus, footer and theme: administrators.
-  editSitePage: (u, key) => ["admin", "editor"].includes(u.role) || (u.role === "designer" && (u.sitePages || []).includes(key)),
+  // The Website Editor. Drafts: administrators on every page, graphic designers on the pages
+  // assigned to them. Editors have no access: they ask an administrator or a designer (Slack). Publishing, rollback, new pages, menus, footer and theme: administrators.
+  editSitePage: (u, key) => u.role === "admin" || (u.role === "designer" && (u.sitePages || []).includes(key)),
   siteGlobals: (u) => u.role === "admin",
   publishSite: (u) => u.role === "admin",
-  siteAssets: (u) => ["admin", "editor", "designer"].includes(u.role),
+  siteAssets: (u) => ["admin", "designer"].includes(u.role),
 };
 // The statuses each role may set on an article it may edit.
 // Writers may change a story only while it is in one of these stages. Sending it to the

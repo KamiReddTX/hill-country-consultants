@@ -1,7 +1,7 @@
 // /api/site — the Website Editor (newsroom > Website). Every action is a POST with X-DBW: 1.
 // Permissions are checked here, whatever the dashboard shows:
 //   administrators   everything: drafts, publishing, rollback, new pages, menu, footer, colors and fonts, assets
-//   editors          drafts on every page and assets; no publishing
+//   editors          no access: they send website requests to an administrator or a designer
 //   graphic designer drafts on the pages assigned to them, and assets; nothing else
 //   everyone else    no access
 import { store, json, clean, staff, CAN } from "../lib/core.mjs";

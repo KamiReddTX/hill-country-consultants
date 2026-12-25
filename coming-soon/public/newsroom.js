@@ -113,7 +113,7 @@
   // Graphic designers see only the Website Editor ("site"); "site" is also open to editors and administrators.
   var allowed = function (t) {
     if (ME.role === "designer") return t[2] === "site";
-    if (t[2] === "site") return isEditor();
+    if (t[2] === "site") return ME.role === "admin";
     return !(t[2] === true && !isEditor()) && !(t[2] === "admin" && ME.role !== "admin");
   };
   function start(d) {
@@ -1540,7 +1540,7 @@
   /* ---------- staff accounts ---------- */
   function viewStaff(view) {
     view.appendChild(h("h1", { text: "Newsroom accounts" }));
-    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else, and can publish. Editors approve stories and return them for edits; only editors marked Designated publisher can schedule and publish. Journalists and contributing writers write and send stories to the editor, which locks them until the editor returns them. Research assistants can plan and draft only. Graphic designers work only in the Website Editor, on the pages you assign them: they save drafts and upload images, and an administrator publishes. Only administrators change the menu, footer, colors and fonts, or publish website pages. Photographers and administrative assistants don\u2019t need accounts: photos come through Monday." }));
+    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else, and can publish. Editors approve stories and return them for edits; only editors marked Designated publisher can schedule and publish. Journalists and contributing writers write and send stories to the editor, which locks them until the editor returns them. Research assistants can plan and draft only. Graphic designers work only in the Website Editor, on the pages you assign them: they save drafts and upload images, and an administrator publishes. Only administrators change the menu, footer, colors and fonts, or publish website pages. Editors and writers don\u2019t edit website pages: they send the request to an administrator or a graphic designer in Slack. Photographers and administrative assistants don\u2019t need accounts: photos come through Monday." }));
     var box = h("div"), formBox = h("div"); view.appendChild(box); view.appendChild(formBox);
     function load() {
       api("/api/staff", { action: "users" }).then(function (d) {
