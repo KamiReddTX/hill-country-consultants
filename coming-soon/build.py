@@ -76,6 +76,48 @@ FUTURE_ISSUES = [
 ]
 
 
+# DBW Magazine print ad prices: data/rates.json is the one place they live. This build writes
+# them into the Advertise page, and into netlify/lib/rates-data.mjs for the staff sales area,
+# so the page and the sales quotes always match.
+import json as _json
+RATES = _json.loads((ROOT / "data" / "rates.json").read_text(encoding="utf-8"))
+SPONSORSHIPS = _json.loads((ROOT / "data" / "sponsorships.json").read_text(encoding="utf-8"))
+
+
+def money(n) -> str:
+    return "${:,.2f}".format(n).replace(".00", "") if n != int(n) else "${:,}".format(int(n))
+
+
+def nice_date(iso) -> str:
+    import datetime
+    d = datetime.date.fromisoformat(iso)
+    return d.strftime("%B ") + str(d.day) + d.strftime(", %Y")
+
+
+def print_rates() -> str:
+    rows = "".join('<tr><th scope="row">{}</th><td>{}</td><td>{}</td></tr>'.format(html.escape(r["name"]), money(r["total"]), money(r["perIssue"])) for r in RATES["print"])
+    dl = "".join("<li>{}: space closes {}; artwork is due {}.</li>".format(html.escape(d["issue"]), nice_date(d["spaceCloses"]), nice_date(d["artworkDue"])) for d in RATES["deadlines"])
+    return ('<div class="label">{label}</div>\n'
+            '    <p class="rates__note">{note}</p>\n'
+            '    <p>{term}</p>\n'
+            '    <div class="scroll">\n      <table class="rates">\n        <caption class="vh">{label}: print ad prices, 12 months</caption>\n'
+            '        <thead><tr><th scope="col">Size</th><th scope="col">12 months</th><th scope="col">Per issue</th></tr></thead>\n'
+            '        <tbody>{rows}</tbody>\n      </table>\n    </div>\n'
+            '    <p class="note">The per-issue price is the 12-month total spread over the 12 issues. A business that signs now keeps its rate for its full 12 months.</p>\n'
+            '    <h3 class="h2" style="font-size:22px; margin-top:22px">Deadlines</h3>\n    <ul class="ticks">{dl}</ul>').format(
+        label=html.escape(RATES["label"]), note=html.escape(RATES["note"]), term=html.escape(RATES["term"]["text"]), rows=rows, dl=dl)
+
+
+def rates_module() -> None:
+    """netlify/lib/rates-data.mjs: the same prices, for the server (never sent to the public site
+    except the print rates already on the Advertise page). Sponsorships stay staff-only."""
+    out = ("// Written by build.py from data/rates.json and data/sponsorships.json. Edit those files, not this one.\n"
+           "export const RATES = " + _json.dumps(RATES, indent=1) + ";\n"
+           "export const SPONSORSHIPS = " + _json.dumps(SPONSORSHIPS, indent=1) + ";\n")
+    (ROOT / "netlify" / "lib" / "rates-data.mjs").write_text(out, encoding="utf-8")
+    print("built netlify/lib/rates-data.mjs")
+
+
 def future_issues() -> str:
     cards = []
     for ym, no, month, title, about in FUTURE_ISSUES:
@@ -313,6 +355,7 @@ def build(src: pathlib.Path) -> None:
     body = body.replace("<!--SOLICITATION-NOTICE-->", SOLICITATION_NOTICE)
     body = body.replace("<!--ISSUE-ALERT-->", ISSUE_ALERT.rstrip("\n"))
     body = body.replace("<!--FUTURE-ISSUES-->", future_issues())
+    body = body.replace("<!--PRINT-RATES-->", print_rates())
     body = body.replace("<!--PAST-ISSUES-->", past_issues())
     body = body.replace("<!--PAST-ISSUES-STRIP-->", past_issues_strip())
     if name in DRAFTS:
@@ -406,3 +449,4 @@ if __name__ == "__main__":
         build(page)
     robots()
     site_json()
+    rates_module()
