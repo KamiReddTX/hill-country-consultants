@@ -1,3 +1,4 @@
+import { checkStory } from "./review.mjs";
 // The newsroom: articles, sections, topics, series, revisions and search.
 // Store "newsroom" (see core.mjs for the preview/live split):
 //   articles/<id>            the article record
@@ -14,7 +15,7 @@ import { today } from "./history.mjs";
 
 // The website menu, in order. To rename a section change `name`; never change a key.
 export const SECTIONS = [
-  { key: "news", name: "News", page: "news", blurb: "The news, reported from documents and named sources. Georgia, the nation and the world, as it affects Black women and our families." },
+  { key: "news", name: "News", page: "news", blurb: "Reporting from Georgia and across the United States on the decisions affecting Black American women, girls and our families." },
   { key: "the-long-look", name: "The Long Look", page: "the-long-look", blurb: "DBW Investigates. Our investigations and accountability reporting, built on public records, and followed until there is an answer." },
   { key: "leadership", name: "Leadership & Influence", page: "leadership", blurb: "Black women in leadership: elected office, government, business, education and the decisions that shape our communities." },
   { key: "money-business", name: "Money & Business", page: "money-business", blurb: "Founders, ownership, personal finance, investing and the economics of our households." },
@@ -72,7 +73,7 @@ const DEFAULT_TAXONOMY = {
     "Criminal Justice", "Black American History", "Religion and Society", "Housing and Homelessness",
     "Family and Community", "Media and Representation", "Women\u2019s Rights", "Public Accountability", "Voting and Elections",
   ].map((name) => ({ key: slugify(name), name })),
-  places: ["National", "Georgia", "Atlanta, Georgia", "International"].map((name) => ({ key: slugify(name), name })),
+  places: ["National", "Georgia", "Atlanta, Georgia"].map((name) => ({ key: slugify(name), name })),
 };
 
 /* ---------------- safe article HTML ---------------- */
@@ -222,6 +223,9 @@ export async function saveArticle(st, user, input) {
   if (status === "published" && !publishAt) publishAt = existing?.publishAt || nowISO();
   if (publishAt) publishAt = new Date(publishAt).toISOString();
 
+  const decision = checkStory(input, user, existing, status, publishAt);
+  if (decision.error) return decision;
+
   // The permanent link. Set once; a change keeps the old link working.
   let slug = existing?.slug || "";
   const wanted = clean(input.slug, 100) ? slugify(input.slug, 90) : "";
@@ -272,7 +276,7 @@ export async function saveArticle(st, user, input) {
     components: (Array.isArray(input.components) ? input.components : []).slice(0, 20)
       .map((c) => ({ type: COMPONENTS.includes(c.type) ? c.type : "Notes", title: clean(c.title, 200), html: cleanHTML(c.html) }))
       .filter((c) => textOf(c.html)),
-    documents: sources,
+    documents: sources, review: decision.review,
     corrections: (Array.isArray(input.corrections) ? input.corrections : []).slice(0, 40)
       .map((c) => ({ date: clean(c.date, 40), kind: c.kind === "update" ? "update" : "correction", text: clean(c.text, 2000) })).filter((c) => c.text),
     seoTitle: clean(input.seoTitle, 200), metaDescription: clean(input.metaDescription, 400), socialDescription: clean(input.socialDescription, 400),

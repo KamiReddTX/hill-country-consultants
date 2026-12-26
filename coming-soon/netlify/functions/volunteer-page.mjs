@@ -2,13 +2,11 @@
 import { store, esc, verify } from "../lib/core.mjs";
 import { renderPage, SITE } from "../lib/page.mjs";
 import { positionBySlug, publicPositions, publicView, isPublic, STATUS_NAME } from "../lib/volunteer.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 
 const para = (t) => String(t || "").split(/\n\s*\n|\n/).map((x) => x.trim()).filter(Boolean).map((x) => "<p>" + esc(x) + "</p>").join("");
 const part = (h, t) => (t ? '<section class="vpos__part"><h2>' + h + "</h2>" + para(t) + "</section>" : "");
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   const st = store("volunteer", context);
   const slug = context.params.slug;
   const p = await positionBySlug(st, slug);

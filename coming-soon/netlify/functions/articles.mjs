@@ -11,12 +11,10 @@ import {
 } from "../lib/newsroom.mjs";
 import { PLANNING } from "../lib/planning.mjs";
 import { allIssues, saveIssues } from "../lib/issues.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 
 const PER_PAGE = 12;
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   const st = store("newsroom", context);
   if (req.method === "GET") {
     const p = new URL(req.url).searchParams;

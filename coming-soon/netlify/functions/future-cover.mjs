@@ -4,7 +4,7 @@ import { magazineStore } from "../lib/future.mjs";
 export default async (req, context) => {
   const id = context.params.id;
   if (!/^[a-z0-9]{1,40}$/.test(id || "")) return new Response("Not found", { status: 404 });
-  const found = await magazineStore().getWithMetadata("covers/" + id, { type: "arrayBuffer" });
+  const found = await magazineStore(context).getWithMetadata("covers/" + id, { type: "arrayBuffer" });
   if (!found) return new Response("Not found", { status: 404 });
   return new Response(found.data, {
     headers: {

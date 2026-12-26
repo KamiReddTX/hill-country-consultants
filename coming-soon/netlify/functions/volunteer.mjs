@@ -4,10 +4,8 @@
 //  POST staff (X-DBW: 1): list | save | duplicate | seed | stats
 import { store, json, staff, clean, CAN, sign } from "../lib/core.mjs";
 import { STATUSES, allPositions, publicPositions, publicView, savePosition, seed, track, stats } from "../lib/volunteer.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   const st = store("volunteer", context);
   if (req.method === "GET") {
     const items = (await publicPositions(st)).map((p) => {

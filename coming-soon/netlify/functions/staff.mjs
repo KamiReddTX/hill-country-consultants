@@ -1,8 +1,7 @@
 // /api/staff  — staff sign-in and accounts. Every action is a POST with X-DBW: 1.
 //   me | login {email,password} | logout | setup {passcode,name,email,password} (first administrator only)
 //   users | saveUser {id?,name,email,role,bio,password?,disabled} | signOutEverywhere {id}   (administrators)
-import { store, json, clean, newId, ROLES, CAN, hashPassword, checkPassword, sign, staff, sessionCookie, publicUser, passcodeOk } from "../lib/core.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
+import { deployContext, store, json, clean, newId, ROLES, CAN, hashPassword, checkPassword, sign, staff, sessionCookie, publicUser, passcodeOk } from "../lib/core.mjs";
 
 const DAY = 86400;
 const tooMany = new Map(); // email -> [count, since]: slows password guessing on one instance
@@ -13,7 +12,6 @@ async function listUsers(st) {
 }
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
   if (req.headers.get("x-dbw") !== "1") return json({ error: "Not allowed." }, 403);
   const st = store("newsroom", context);
@@ -27,6 +25,7 @@ export default async (req, context) => {
   }
 
   if (action === "setup") {
+    if (deployContext(context) !== "production") return json({ error: "Use offline test accounts only." }, 403);
     if ((await listUsers(st)).length) return json({ error: "The first administrator already exists. Sign in instead." }, 409);
     if (!passcodeOk(body.passcode, Netlify.env.get("HISTORY_DESK_PASSCODE"))) return json({ error: "That desk passcode is not right." }, 401);
     const name = clean(body.name, 120), email = clean(body.email, 200).toLowerCase(), pw = String(body.password || "");

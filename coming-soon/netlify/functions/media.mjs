@@ -1,7 +1,6 @@
 // /api/media          POST (staff): upload a photo or document → { id, url }
 // /api/media/<id>     GET: photos; documents only after an editor publishes them with a live article.
 import { store, json, staff, clean, newId } from "../lib/core.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 
 const IMAGES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const DOCS = ["application/pdf", "text/plain", "text/csv", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -9,7 +8,6 @@ const DOCS = ["application/pdf", "text/plain", "text/csv", "application/vnd.open
 const MAX = 5.5 * 1024 * 1024; // a Netlify function can take about 6 MB per request
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   const st = store("newsroom", context);
   const id = context.params?.id;
   if (req.method === "GET" && id) {

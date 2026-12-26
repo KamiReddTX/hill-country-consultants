@@ -3,10 +3,8 @@ import { store, verify } from "../lib/core.mjs";
 import { renderPage, SITE } from "../lib/page.mjs";
 import { allIssues, publicIssue } from "../lib/issues.mjs";
 import { articleBySlug, getArticle, isLive, articleHTML, articleLD, allArticles, allSeries, card, SECTION, excerpt } from "../lib/newsroom.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   const st = store("newsroom", context);
   const url = new URL(req.url);
   const slug = context.params.slug;

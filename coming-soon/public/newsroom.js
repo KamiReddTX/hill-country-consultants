@@ -781,8 +781,8 @@
     a = a || { status: "draft", section: "", topics: [], places: [], secondary: [], components: [], documents: [], corrections: [] };
     var base = a.updatedAt || "";
     var form = h("form", { class: "nr__editor", novalidate: true });
-    var saveState = h("span", { class: "nr__savestate", "aria-live": "polite", text: a.id ? "Saved " + fmt(a.updatedAt) : "Not saved yet" });
-    var mark = function () { dirty = true; saveState.textContent = "Unsaved changes"; };
+    var saveState = h("span", { class: "nr__savestate", "aria-live": "polite", text: a.id ? "Saved " + fmt(a.updatedAt) : "Save once to start autosave" });
+    var mark = function (ev) { if (verdict && (!ev || !ev.target || (ev.target !== verdict && ev.target.name !== "status"))) resetReady(); dirty = true; saveState.textContent = "Unsaved changes"; };
     form.addEventListener("input", mark); form.addEventListener("change", mark);
 
     var limits = { research: ["planned", "in-research", "in-progress", "draft"], contributor: ["planned", "in-research", "in-progress", "draft", "pending-review"],
@@ -963,6 +963,63 @@
         toast("Series started. Add its description and cover in the Series tab.");
       }).catch(function (x) { toast(x.message, true); });
     }
+    // The evidence worksheet is internal. It never marks a source document public.
+    var rc = a.review || {}, reviewer = isEditor();
+    var evidence = h("div", {}), rows = [];
+    function flag(label, value, disabled) {
+      var input = h("input", {type:"checkbox", checked:value, disabled:disabled});
+      return {box:input, label:h("label",{class:"nr__chk"},[input," "+label])};
+    }
+    function addFact(r) {
+      var kind = select("",["Name","Date","Number","Charge","Quote","Claim"].map(function(k){return [k,k];}),r.kind || "Claim");
+      var fact = T("",r.fact,2), url = I("",r.url,{type:"url",placeholder:"https://"});
+      var verified = flag("Verified against original",r.verified);
+      var row = {read:function(){return {kind:kind.value,fact:fact.value,url:url.value,verified:verified.box.checked};}};
+      var wrap = h("div",{class:"nr__photo"},[field("Category",kind),field("Fact or lead",fact),field("Original source",url),verified.label,
+        h("button",{type:"button",class:"linkbtn",text:"Remove entry",disabled:locked||liveLocked,onclick:function(){
+          if ((fact.value || url.value) && !confirm("Remove this private evidence entry?")) return;
+          rows.splice(rows.indexOf(row),1);wrap.remove();mark();resetReady();
+        }})]);
+      wrap.addEventListener("input",function(e){if(e.target!==verified.box)verified.box.checked=false;});
+      rows.push(row);evidence.appendChild(wrap);
+    }
+    (rc.evidence||[]).forEach(addFact);
+    var verdict = select("reviewVerdict",[["HOLD","HOLD"],["READY","READY"]],"HOLD");
+    verdict.disabled = !reviewer;
+    function resetReady(){verdict.value="HOLD";}
+    form.addEventListener("input",function(e){if(e.target!==verdict && e.target.name!=="status")resetReady();});
+    var reviewParts = [
+      h("p",{class:"fine",text:"Private. Use one entry for each name, date, number, charge, quote or claim. Check each original source. Unchecked entries are leads. Do not enter identifying details about children."}),
+      h("p",{text:"Last saved verdict: "+(rc.verdict || "HOLD")+". Confirm READY last before each approval, schedule or publication."}),
+      evidence,h("button",{type:"button",class:"btn",text:"Add fact or lead",disabled:locked||liveLocked,onclick:function(){addFact({});mark();resetReady();}})
+    ];
+    var controls={};
+    function toggle(k,label){var f=flag(label,rc[k]); controls[k]=f.box;reviewParts.push(f.label);}
+    function entry(k,label,type){var el=type?I("",rc[k],{type:type}):T("",rc[k],2);controls[k]=el;reviewParts.push(field(label,el));return el;}
+    toggle("coverage","U.S. coverage confirmed for DBW News");
+    toggle("privacy","Children’s identities protected and private materials redacted");
+    toggle("rights","Image permissions and credits checked");
+    toggle("allFacts","All factual statements are covered by the evidence above");
+    toggle("original","Original sources checked and quotations matched word for word");
+    controls.agencyCase=select("caseType",[["","Choose a case type"],["yes","Missing person or death investigation"],["no","Other reporting"]],typeof rc.agencyCase==="boolean"?(rc.agencyCase?"yes":"no"):"");
+    reviewParts.push(field("Case type",controls.agencyCase));
+    entry("agency","Originating agency, if applicable","text");entry("agencyLink","Agency statement link","url");
+    entry("wording","Exact agency status");entry("agencyDate","Agency check date in Atlanta","date");
+    toggle("exact","I checked the originating agency today and used its exact status language");
+    controls.interview=select("",[["","Select recording status"],["none","No adult recording used"],["pending","Release review pending"],["verified","All applicable releases verified before recording"]],rc.interview);
+    reviewParts.push(field("Adult interview consent",controls.interview));
+    entry("release","Private link to the signed Media & Marketing Release and Interview Consent Form for each adult, or the restricted index","url");
+    [["mustFix","Must fix"],["unconfirmed","Could not confirm"],["checked","What you checked"]].forEach(function(pair){
+      entry(pair[0],pair[1]).readOnly=!reviewer;
+    });
+    reviewParts.push(field("Editor verdict",verdict,"Leave resolved findings blank. Record the checks and resolutions in What you checked."));
+    function reviewData(){
+      var r={verdict:verdict.value,evidence:rows.map(function(row){return row.read();})};
+      Object.keys(controls).forEach(function(k){var el=controls[k];r[k]=el.type==="checkbox"?el.checked:el.value;});
+      r.agencyCase=r.agencyCase===""?null:r.agencyCase==="yes";
+      r.coverage=r.coverage?"US":"";
+      return r;
+    }
     var group = function (title, kids, open) { return h("details", { class: "nr__group", open: open }, [h("summary", { text: title })].concat(kids)); };
 
     form.appendChild(h("div", { class: "nr__head" }, [
@@ -981,7 +1038,7 @@
       form.appendChild(h("div", { class: "nr__actions" }, [h("button", { type: "button", class: "btn btn--ink", text: "Return to writer for edits", onclick: function () {
         var note = window.prompt("What should the writer change? They see this note on the story and on their Today page.");
         if (note === null) return;
-        returnNote = note.trim() || "See the editor\u2019s notes."; form.status.value = "draft"; save().catch(function () {});
+        returnNote = note.trim() || "See the editor\u2019s notes."; form.elements.namedItem("status").value = "draft"; resetReady(); save().catch(function () {});
       } }), h("span", { class: "fine", text: "Unlocks the story so the writer can edit it again." })]));
     if (autosave) {
       form.appendChild(h("div", { class: "nr__notice" }, [h("p", { text: "You have unsaved work in this article from " + fmt(autosave.savedAt) + ". " }),
@@ -1024,6 +1081,7 @@
           "Photo 1, the lead photo, with caption and credit", "Opinion label (opinion pieces only) and the summary",
           "The article, with photos 2 to " + PMAX + " spaced evenly through it", "Investigative parts, sources and documents, corrections",
           "About the author, the other parts of the series, related reporting", "Support the newsroom"].map(function (t) { return h("li", { text: t }); }))]),
+        group("Source checks and verdict (private)", reviewParts, true),
         group("Workflow (private)", [
           h("div", { class: "row2" }, [field("Due date", I("dueDate", a.dueDate, { type: "date" })), field("Blocked by (leave empty when nothing is)", I("blocker", a.blocker, { maxlength: 200, placeholder: "e.g. Waiting on photo permission" }))]),
           field("Monday item link", I("mondayUrl", a.mondayUrl, { type: "url", placeholder: "https://dbw-news.monday.com/boards/\u2026" }), "Tasks, deadlines and follow-ups stay in Monday; paste the matching item\u2019s link here so each side points to the other."),
@@ -1060,20 +1118,20 @@
     // live preview of the home-page card
     var pvBox = $("[data-pvprev]", form);
     function drawPv() {
-      var words = (form.preview.value || body.area.innerText || "").trim().split(/\s+/).slice(0, 35).join(" ");
+      var words = (form.elements.namedItem("preview").value || body.area.innerText || "").trim().split(/\s+/).slice(0, 35).join(" ");
       pvBox.textContent = "";
       pvBox.appendChild(h("p", { class: "fine", text: "How the preview reads on the home page:" }));
       pvBox.appendChild(h("div", { class: "pv pv--standard" }, [h("div", { class: "pv__body" }, [
-        h("div", { class: "pv__labels" }, [h("span", { class: "pv__section", text: SEC(form.section.value) || "Section" })]),
-        h("h3", { class: "pv__title", text: form.title.value || "Title" }), h("p", { class: "pv__text", text: words }),
+        h("div", { class: "pv__labels" }, [h("span", { class: "pv__section", text: SEC(form.elements.namedItem("section").value) || "Section" })]),
+        h("h3", { class: "pv__title", text: form.elements.namedItem("title").value || "Title" }), h("p", { class: "pv__text", text: words }),
         h("span", { class: "pv__more", text: "Read the full article" })])]));
     }
     form.addEventListener("input", drawPv); drawPv();
 
     function collect() {
-      var v = function (n) { return form[n] ? form[n].value : ""; };
+      var v = function (n) { return form.elements.namedItem(n) ? form.elements.namedItem(n).value : ""; };
       return {
-        id: a.id, baseUpdatedAt: base, title: v("title"), subtitle: v("subtitle"), summary: v("summary"), preview: v("preview"), body: body.get(),
+        id: a.id, review: reviewData(), baseUpdatedAt: base, title: v("title"), subtitle: v("subtitle"), summary: v("summary"), preview: v("preview"), body: body.get(),
         author: v("author"), contributors: v("contributors"), authorBio: v("authorBio"), section: v("section"), secondary: checked(secondary),
         contentType: v("contentType"), topics: checked(topics), places: checked(places), feature: v("feature"), planMonth: v("planMonth"),
         assignees: isEditor() && SETUP.staff && SETUP.staff.length ? checked(assignBox) : undefined,
@@ -1081,7 +1139,7 @@
         seriesId: v("seriesId"), seriesPart: v("seriesPart"), parentId: v("parentId"),
         dueDate: v("dueDate"), blocker: v("blocker"), mondayUrl: v("mondayUrl"), returnNote: returnNote,
         related: v("related").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
-        featured: form.featured ? form.featured.checked : a.featured, breaking: form.breaking ? form.breaking.checked : a.breaking,
+        featured: form.elements.namedItem("featured") ? form.elements.namedItem("featured").checked : a.featured, breaking: form.elements.namedItem("breaking") ? form.elements.namedItem("breaking").checked : a.breaking,
         status: v("status"), publishAt: v("publishAt") ? new Date(v("publishAt")).toISOString() : "", image: pics[0] || null, photos: pics.slice(1),
         components: comps, documents: docs, corrections: corr, slug: v("slug"),
         seoTitle: v("seoTitle"), metaDescription: v("metaDescription"), socialDescription: v("socialDescription"), notes: v("notes"),
@@ -1106,7 +1164,7 @@
     var timer = setInterval(function () {
       if (!document.body.contains(form)) return clearInterval(timer);
       if (!dirty || !a.id) return;
-      api("/api/articles", { action: "autosave", article: collect() }).then(function () { saveState.textContent = "Unsaved changes \u00b7 backed up " + new Date().toLocaleTimeString([], { timeStyle: "short" }); }).catch(function () {});
+      api("/api/articles", { action: "autosave", article: collect() }).then(function () { saveState.textContent = "Unsaved changes \u00b7 backed up " + new Date().toLocaleTimeString([], { timeStyle: "short" }); }).catch(function () { saveState.textContent = "Autosave failed. Save manually."; });
     }, 30000);
 
     function preview() {
@@ -1443,7 +1501,7 @@
     var places = h("textarea", { rows: 8, text: t.places.map(function (x) { return x.name; }).join("\n") });
     var f = h("form", { class: "formbox" }, [h("h1", { text: "Sections & topics" }),
       h("p", { class: "note", text: "One per line. These are tags for search and filtering; they do not add menu items. Renaming a topic does not retag stories already tagged with the old name." }),
-      field("Topics", topics), field("Places (states, counties, cities, National, International)", places), h("button", { type: "submit", class: "btn", text: "Save" })]);
+      field("Topics", topics), field("U.S. places (states, counties, cities, National)", places), h("button", { type: "submit", class: "btn", text: "Save" })]);
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       api("/api/articles", { action: "taxonomy", taxonomy: { topics: topics.value.split("\n"), places: places.value.split("\n") } })
@@ -1549,7 +1607,7 @@
   /* ---------- staff accounts ---------- */
   function viewStaff(view) {
     view.appendChild(h("h1", { text: "Newsroom accounts" }));
-    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts and everything else. Editors approve, schedule and publish. Journalists write and send work for review and fact-checking. Contributing writers write their own drafts and submit them. Research assistants can plan and draft only. Only editors and administrators can publish." }));
+    view.appendChild(h("p", { class: "note", text: "Administrators manage accounts. Editors review and approve stories. Only administrators and designated publishers can schedule or publish them. Journalists and contributing writers can submit their work for review. Research assistants can plan and draft only." }));
     var box = h("div"), formBox = h("div"); view.appendChild(box); view.appendChild(formBox);
     function load() {
       api("/api/staff", { action: "users" }).then(function (d) {

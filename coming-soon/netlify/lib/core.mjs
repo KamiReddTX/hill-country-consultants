@@ -1,19 +1,21 @@
 // Shared server pieces: storage, staff accounts, sessions and permissions.
-//
-// Storage is Netlify Blobs. On anything but the live site (a branch or preview
-// deploy) every store name gets a "-preview" suffix, so testing a preview
-// never reads or writes the live newsroom.
+// Only an explicit production context may use the original live stores.
 import { getStore } from "@netlify/blobs";
 import { scryptSync, randomBytes, createHmac, timingSafeEqual } from "node:crypto";
 
 export function deployContext(context) {
-  return context?.deploy?.context || globalThis.Netlify?.context?.deploy?.context || "production";
+  return context?.deploy?.context || "unknown";
+}
+export function storeName(name, context) {
+  if (!["history", "magazine", "newsroom", "volunteer"].includes(name)) throw Error("Unknown DBW store");
+  if (deployContext(context) === "production") return name;
+  const id = context?.deploy?.id;
+  if (!id || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw Error("Missing deployment identity");
+  return name + "-sandbox-" + id;
 }
 export function store(name, context) {
-  const live = deployContext(context) === "production";
-  return getStore({ name: live ? name : name + "-preview", consistency: "strong" });
+  return getStore({ name: storeName(name, context), consistency: "strong" });
 }
-
 export const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {
     status,
@@ -134,7 +136,7 @@ export async function staff(req, st) {
   const p = await verify(st, cookieOf(req, COOKIE));
   if (!p || p.t !== "s") return null;
   const u = await st.get("users/" + p.uid, { type: "json" });
-  if (!u || u.disabled || (u.sessionsAfter && p.iat < u.sessionsAfter)) return null;
+  if (!u || !Object.hasOwn(ROLES,u.role) || u.disabled || (u.sessionsAfter && p.iat < u.sessionsAfter)) return null;
   return u;
 }
 export const publicUser = (u) => u && ({ id: u.id, name: u.name, email: u.email, role: u.role, roleName: ROLES[u.role]?.name, bio: u.bio || "", disabled: !!u.disabled,

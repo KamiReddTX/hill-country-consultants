@@ -3,17 +3,15 @@
 //   POST JSON {action:"list"} the same, for the dashboard          (editor or administrator)
 //   POST JSON {action:"save", issues:[...]}   replace the list      (editor or administrator)
 //   POST form {file}          upload a cover; returns its address  (editor or administrator)
-// Writes go to the live site's list from any copy of the newsroom, as with Today in History.
+// Reads and writes share the same deployment scope.
 import { store as storeFor, staff, CAN } from "../lib/core.mjs";
 import { magazineStore, futureIssues, saveFutureIssues, saveCover } from "../lib/future.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 
 const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
-  const store = magazineStore();
+  const store = magazineStore(context);
   if (req.method === "GET") {
     const { issues, saved } = await futureIssues(store);
     return json({ issues, saved }, 200, { "cache-control": "public, max-age=60" });

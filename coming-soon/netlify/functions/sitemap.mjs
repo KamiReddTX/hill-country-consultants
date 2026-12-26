@@ -3,14 +3,12 @@
 import { store } from "../lib/core.mjs";
 import { SITE } from "../lib/page.mjs";
 import { SECTIONS, allArticles, allSeries, isLive } from "../lib/newsroom.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 
 // The site's own pages (built by build.py). Keep in step with the pages that are public.
 const STATIC = ["", "today-in-history", "magazine", "past-issues", "get-involved", "her-flowers", "she-showed-up", "be-featured",
   "letters", "write-for-us", "advertise", "donate", "about", "standards", "privacy"];
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   const st = store("newsroom", context);
   const live = (await allArticles(st)).filter((a) => isLive(a));
   const urls = STATIC.map((p) => [SITE + "/" + p]);

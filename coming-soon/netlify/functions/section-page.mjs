@@ -3,11 +3,9 @@
 import { store } from "../lib/core.mjs";
 import { renderPage, SITE } from "../lib/page.mjs";
 import { SECTIONS, allSeries } from "../lib/newsroom.mjs";
-import { moveFromPreview } from "../lib/move.mjs";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 export default async (req, context) => {
-  await moveFromPreview(context); // one time: bring the newsroom over from its preview copy
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
   if (path.startsWith("/series/")) {
     const slug = path.slice(8);

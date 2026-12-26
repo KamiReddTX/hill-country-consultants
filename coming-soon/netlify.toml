@@ -29,3 +29,12 @@
   for = "/newsroom.html"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# Remove public submission forms in disposable branch and PR builds.
+[context.deploy-preview]
+  command = "node checks/preview.mjs"
+  publish = "offline-preview"
+
+[context.branch-deploy]
+  command = "node checks/preview.mjs"
+  publish = "offline-preview"

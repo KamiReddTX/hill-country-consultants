@@ -1,13 +1,12 @@
 // Future issues: the magazine issues still to come, shown on the home page and the
-// Magazine page under the current issue. Kept in the live site's "magazine" store, so
-// the newsroom dashboard (on any copy of the site) edits what readers see:
+// Magazine page. Covers and issue lists use the same deployment scope.
 //   config/future-issues  ->  JSON [{ id, month, issue, title, about, cover, alt }]
 //   covers/<id>           ->  a cover image uploaded from the dashboard
 // Until the dashboard saves a list, the two issues below (the covers that ship with
 // the site) are shown.
-import { getStore } from "@netlify/blobs";
+import { store } from "./core.mjs";
 
-export const magazineStore = () => getStore({ name: "magazine", consistency: "strong" });
+export const magazineStore = context => store("magazine", context);
 
 export const SEED = [
   { id: "2027-02", month: "2027-02", issue: 9, title: "The Heart of Her", cover: "/covers/2027-02.jpg", alt: "",
