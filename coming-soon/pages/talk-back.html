@@ -1,0 +1,78 @@
+title: Talk Back · Reply to our reporting or report an error · DBW News
+description: Talk Back is where DBW News readers reply to our reporting and tell us when we got something wrong. Send a message to the editors or report an error.
+nav: talk-back
+
+<div class="head">
+  <div class="label">First Words</div>
+  <h1>Talk Back</h1>
+  <p>Tell us where the reporting got it wrong, or what you think of it. Your replies to our reporting run here alongside the corrections, in full, not trimmed to make us look better.</p>
+  <div class="actions"><a class="btn" href="#write">Write to the editors</a><a class="btn btn--line" href="#write">Report an error</a></div>
+</div>
+
+<main id="main">
+  <section class="sec" aria-labelledby="tb-how">
+    <h2 id="tb-how">How Talk Back works</h2>
+    <ul class="ticks">
+      <li><strong>Reply to a story.</strong> Agree, disagree, or add what we missed. Replies we publish run under the credit you choose.</li>
+      <li><strong>Report an error.</strong> Tell us the story, what is wrong, and where we can confirm the correct information. When we fix an error in a published story, we say so on that story and list it here.</li>
+      <li><strong>Every message is read by an editor.</strong> We write back if we need to confirm a detail before anything is printed.</li>
+    </ul>
+    <p class="note">For a tip on something we should report, or a private matter, email <a href="mailto:info@dbw-news.com">info@dbw-news.com</a>. How we handle errors is in <a href="standards.html#corrections">our standards</a>.</p>
+  </section>
+
+  <section class="sec" id="corrections" aria-labelledby="tb-corr">
+    <h2 id="tb-corr">Corrections</h2>
+    <p>No corrections have been published yet. When we correct a story, the correction is listed here with the date and a link to the story.</p>
+  </section>
+
+  <section class="sec" id="replies" aria-labelledby="tb-rep">
+    <h2 id="tb-rep">From readers</h2>
+    <p>No reader replies have been published yet. Yours could be the first.</p>
+  </section>
+
+  <section class="sec" id="write" aria-labelledby="tb-write">
+    <div class="formbox">
+      <h2 id="tb-write">Send your message</h2>
+      <p>Choose what you are sending, then write it the way you would say it.</p>
+      <form name="talk-back" method="POST" data-netlify="true" netlify-honeypot="company" data-dbw-form data-done="tb-done" novalidate>
+        <input type="hidden" name="form-name" value="talk-back">
+        <input type="hidden" name="subject" value="Talk Back: a new message">
+        <label class="hp" aria-hidden="true">Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label>
+
+        <fieldset class="choices" data-required="what you are sending">
+          <legend>What are you sending? <b class="req">*</b></legend>
+          <label class="check"><input type="radio" name="kind" value="Reply to our reporting"><span>A reply to our reporting</span></label>
+          <label class="check"><input type="radio" name="kind" value="Report an error"><span>A report of an error</span></label>
+          <label class="check"><input type="radio" name="kind" value="Something else"><span>Something else for the editors</span></label>
+        </fieldset>
+
+        <label class="field"><span>Which story, page or issue is this about?</span><input type="text" name="about" maxlength="300" placeholder="The headline, a link, or the issue and page"></label>
+        <label class="field field--letter"><span>Your message <b class="req">*</b></span><textarea name="message" required maxlength="10000" placeholder="What you want us to know"></textarea></label>
+        <label class="field"><span>If you are reporting an error: where can we confirm the correct information?</span><input type="text" name="source" maxlength="500" placeholder="A record, a link, a person to call"></label>
+
+        <fieldset class="part">
+          <legend>About you</legend>
+          <div class="two">
+            <label class="field"><span>Your name <b class="req">*</b></span><input type="text" name="name" autocomplete="name" required maxlength="120"></label>
+            <label class="field"><span>Email <b class="req">*</b></span><input type="email" name="email" autocomplete="email" required maxlength="200" placeholder="So we can reach you"></label>
+          </div>
+          <label class="field"><span>City (optional)</span><input type="text" name="city" maxlength="120"></label>
+        </fieldset>
+
+        <fieldset class="choices">
+          <legend>If we publish your message, how should we credit you?</legend>
+          <label class="check"><input type="radio" name="credit" value="Full name"><span>My name as I typed it</span></label>
+          <label class="check"><input type="radio" name="credit" value="First name only"><span>First name only</span></label>
+          <label class="check"><input type="radio" name="credit" value="Anonymous"><span>&ldquo;A reader&rdquo;</span></label>
+          <label class="check"><input type="radio" name="credit" value="Do not publish" checked><span>Do not publish this. It is for the editors only.</span></label>
+        </fieldset>
+
+        <p class="small">Sending a message does not guarantee it is published. Published replies may be edited for length and clarity, never to change what you said. We do not publish personal attacks, private information about other people, or claims we cannot verify.</p>
+        <p class="err" data-err role="alert" tabindex="-1" hidden></p>
+        <button type="submit" class="btn btn--block">Send to the editors</button>
+        <p class="fine">We use your name and email only to review your message and follow up on it, and never sell them. The editors always see your name, whatever credit you choose. <a href="privacy.html">Privacy notice</a>.</p>
+      </form>
+      <div class="done" id="tb-done" role="status" hidden tabindex="-1"><strong>Your message is with the editors.</strong> Every message is read. If you reported an error, we check it and correct the story if it is wrong.</div>
+    </div>
+  </section>
+</main>

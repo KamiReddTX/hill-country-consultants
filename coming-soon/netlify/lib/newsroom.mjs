@@ -550,7 +550,7 @@ export function articleHTML(a, extras = {}) {
     }
     out.push("</ul></section>");
   }
-  out.push('<p class="story__standards">DBW News is independent: funders and advertisers do not choose what we report. <a href="/standards">Our standards</a> &middot; <a href="/standards#corrections">Request a correction</a></p>');
+  out.push('<p class="story__standards">DBW News is independent: funders and advertisers do not choose what we report. <a href="/standards">Our standards</a> &middot; <a href="/talk-back">Talk Back: reply or request a correction</a></p>');
   out.push('<aside class="story__join"><h2>Keep DBW News reader-funded</h2><p>Reporting like this is paid for by readers. <a href="/donate">Support the newsroom</a>, or <a href="/#first-title">join the list</a> for the January relaunch.</p></aside>');
   out.push("</article>");
   return out.join("\n");

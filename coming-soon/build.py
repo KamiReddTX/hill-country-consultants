@@ -76,6 +76,46 @@ FUTURE_ISSUES = [
 ]
 
 
+# DBW Magazine print ad prices: data/rates.json is the one place they live. This build writes
+# them into the Advertise page, and into netlify/lib/rates-data.mjs for the staff sales area,
+# so the page and the sales quotes always match.
+import json as _json
+RATES = _json.loads((ROOT / "data" / "rates.json").read_text(encoding="utf-8"))
+
+
+def money(n) -> str:
+    return "${:,.2f}".format(n).replace(".00", "") if n != int(n) else "${:,}".format(int(n))
+
+
+def nice_date(iso) -> str:
+    import datetime
+    d = datetime.date.fromisoformat(iso)
+    return d.strftime("%B ") + str(d.day) + d.strftime(", %Y")
+
+
+def print_rates() -> str:
+    rows = "".join('<tr><th scope="row">{}</th><td>{}</td><td>{}</td></tr>'.format(html.escape(r["name"]), money(r["total"]), money(r["perIssue"])) for r in RATES["print"])
+    dl = "".join("<li>{}: space closes {}; artwork is due {}.</li>".format(html.escape(d["issue"]), nice_date(d["spaceCloses"]), nice_date(d["artworkDue"])) for d in RATES["deadlines"])
+    return ('<div class="label">{label}</div>\n'
+            '    <p class="rates__note">{note}</p>\n'
+            '    <p>{term}</p>\n'
+            '    <div class="scroll">\n      <table class="rates">\n        <caption class="vh">{label}: print ad prices, 12 months</caption>\n'
+            '        <thead><tr><th scope="col">Size</th><th scope="col">12 months</th><th scope="col">Per issue</th></tr></thead>\n'
+            '        <tbody>{rows}</tbody>\n      </table>\n    </div>\n'
+            '    <p class="note">The per-issue price is the 12-month total spread over the 12 issues. A business that signs now keeps its rate for its full 12 months.</p>\n'
+            '    <h3 class="h2" style="font-size:22px; margin-top:22px">Deadlines</h3>\n    <ul class="ticks">{dl}</ul>').format(
+        label=html.escape(RATES["label"]), note=html.escape(RATES["note"]), term=html.escape(RATES["term"]["text"]), rows=rows, dl=dl)
+
+
+def rates_module() -> None:
+    """netlify/lib/rates-data.mjs: the same prices, for the server (never sent to the public site
+    except the print rates already on the Advertise page)."""
+    out = ("// Written by build.py from data/rates.json. Edit that file, not this one.\n"
+           "export const RATES = " + _json.dumps(RATES, indent=1) + ";\n")
+    (ROOT / "netlify" / "lib" / "rates-data.mjs").write_text(out, encoding="utf-8")
+    print("built netlify/lib/rates-data.mjs")
+
+
 def future_issues() -> str:
     cards = []
     for ym, no, month, title, about in FUTURE_ISSUES:
@@ -195,7 +235,7 @@ if not INCLUDE_DRAFTS:
     NAV = [n for n in NAV if n[1] not in DRAFTS]
 NAV_GROUP = {
     "past-issues": "magazine", "her-flowers": "involved", "she-showed-up": "involved", "be-featured": "involved",
-    "letters": "involved", "write-for-us": "involved", "advertise": "involved", "standards": "about", "privacy": "about",
+    "letters": "involved", "talk-back": "involved", "write-for-us": "involved", "advertise": "involved", "standards": "about", "privacy": "about",
 }
 
 HEAD = """<!DOCTYPE html>
@@ -237,46 +277,49 @@ BAR = """<header class="bar dark">
 </header>
 """
 
-FOOT = """<footer class="dark">
-  <div class="foot">
-    <strong>DBW News</strong>
-    <nav class="foot__links" aria-label="About DBW News">
-      <a href="about.html">About</a>
-      <a href="standards.html">Our Standards</a>
-      <a href="standards.html#corrections">Corrections</a>
-      <a href="about.html#funding">How We&rsquo;re Funded</a>
-      <a href="about.html#public-documents">Public Documents</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="about.html#contact">Contact</a>
-      <a href="donate.html">Support DBW</a>
-    </nav>
-    <nav class="foot__links" aria-label="Get involved">
-      <a href="her-flowers.html">Her Flowers</a>
-      <a href="she-showed-up.html">She Showed Up</a>
-      <a href="be-featured.html">Be featured</a>
-      <a href="letters.html">DBW Letters</a>
-      <a href="write-for-us.html">Write for us</a>
-      <a href="get-involved.html#host">Host free copies</a>
-      <a href="advertise.html">Advertise</a>
-    </nav>
-    <nav class="foot__links foot__links--social" aria-label="Read, listen and follow">
-      <a href="today-in-history.html">Today in Black Women&rsquo;s History</a>
-      <a href="magazine.html">Magazine</a>
-      <a href="past-issues.html">Past issues</a>
-      <a href="https://chefkami.wixsite.com/dear-black-woman" target="_blank" rel="noopener">Legacy article archive</a>
-      <a href="https://dbwmedia.substack.com/" rel="noopener">Substack</a>
-      <a href="https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph" rel="noopener">Podcast on Spotify</a>
-      <a href="https://www.youtube.com/@documentingblackwomanhood" rel="noopener">YouTube</a>
-      <a href="https://www.instagram.com/dbwnews" rel="noopener">Instagram @dbwnews</a>
-    </nav>
-    Dynamic Black Women Media, Inc. (formerly Dear Black Woman Media, Inc.) is a 501(c)(3) public charity (509(a)(2)). Contributions are tax-deductible to the extent allowed by law. EIN: 33-3726585. Published by Redd Ladys Chronicles Publishing &amp; Production.
-    <div class="foot__row">
-      <span><a href="mailto:info@dbw-news.com">info@dbw-news.com</a> &middot; <a href="tel:+14702361755">(470) 236-1755</a></span>
-      <a class="foot__staff" href="/employee-portal.html" rel="nofollow">Employee Portal</a>
-    </div>
-  </div>
-</footer>
-"""
+# The footer, as data: the Website Editor (newsroom > Website > Navigation & footer) starts
+# from this, and netlify/lib/site-compose.mjs renders an edited copy in the same markup.
+FOOTER = {
+    "name": "DBW News",
+    "groups": [
+        {"label": "About DBW News", "links": [
+            ["About", "about.html"], ["Our Standards", "standards.html"], ["Corrections", "talk-back.html#corrections"],
+            ["How We\u2019re Funded", "about.html#funding"], ["Public Documents", "about.html#public-documents"],
+            ["Privacy", "privacy.html"], ["Contact", "about.html#contact"], ["Support DBW", "donate.html"]]},
+        {"label": "Get involved", "links": [
+            ["Her Flowers", "her-flowers.html"], ["She Showed Up", "she-showed-up.html"], ["Be featured", "be-featured.html"],
+            ["DBW Letters", "letters.html"], ["Talk Back", "talk-back.html"], ["Write for us", "write-for-us.html"], ["Host free copies", "get-involved.html#host"],
+            ["Advertise", "advertise.html"]]},
+        {"label": "Read, listen and follow", "links": [
+            ["Today in Black Women\u2019s History", "today-in-history.html"], ["Magazine", "magazine.html"], ["Past issues", "past-issues.html"],
+            ["Legacy article archive", "https://chefkami.wixsite.com/dear-black-woman", True], ["Substack", "https://dbwmedia.substack.com/"],
+            ["Podcast on Spotify", "https://open.spotify.com/show/3oVotvLqIbKtIohgXUTTph"], ["YouTube", "https://www.youtube.com/@documentingblackwomanhood"],
+            ["Instagram @dbwnews", "https://www.instagram.com/dbwnews"]]},
+    ],
+    "legal": "Dynamic Black Women Media, Inc. (formerly Dear Black Woman Media, Inc.) is a 501(c)(3) public charity (509(a)(2)). Contributions are tax-deductible to the extent allowed by law. EIN: 33-3726585. Published by Redd Ladys Chronicles Publishing & Production.",
+    "email": "info@dbw-news.com",
+    "phone": "(470) 236-1755",
+}
+
+
+def footer_html(f) -> str:
+    e = lambda x: html.escape(x, quote=True)
+    out = '<footer class="dark">\n  <div class="foot">\n    <strong>{}</strong>\n'.format(e(f["name"]))
+    for i, g in enumerate(f["groups"]):
+        out += '    <nav class="foot__links{}" aria-label="{}">\n'.format(" foot__links--social" if i == len(f["groups"]) - 1 else "", e(g["label"]))
+        for l in g["links"]:
+            ext = l[1].startswith("http")
+            out += '      <a href="{}"{}{}>{}</a>\n'.format(e(l[1]), ' target="_blank"' if len(l) > 2 and l[2] else "", ' rel="noopener"' if ext else "", e(l[0]))
+        out += "    </nav>\n"
+    tel = "+1" + re.sub(r"\D", "", f["phone"]) if f.get("phone") else ""
+    out += "    {}\n".format(e(f["legal"]))
+    out += '    <div class="foot__row">\n      <span><a href="mailto:{0}">{0}</a>{1}</span>\n'.format(e(f["email"]),
+        ' &middot; <a href="tel:{}">{}</a>'.format(tel, e(f["phone"])) if tel else "")
+    out += '      <a class="foot__staff" href="/employee-portal.html" rel="nofollow">Employee Portal</a>\n    </div>\n  </div>\n</footer>\n'
+    return out
+
+
+FOOT = footer_html(FOOTER)
 
 
 def build(src: pathlib.Path) -> None:
@@ -302,7 +345,7 @@ def build(src: pathlib.Path) -> None:
             '<a href="{}"{}>{}</a>'.format(href, ' aria-current="page"' if key == nav else "", label)
             for key, href, label in NAV
         )
-        out += BAR.format(links=links)
+        out += "<!--site:nav-->\n" + BAR.format(links=links) + "<!--/site:nav-->\n"
     body = body.replace("<!--GIVE-BUTTONS-->", give_buttons())
     # The apps show in the gift box until Stripe is connected, then move down here.
     body = body.replace("<!--OTHER-WAYS-->", other_ways() if "give-soon" not in give_buttons() else "")
@@ -310,12 +353,17 @@ def build(src: pathlib.Path) -> None:
     body = body.replace("<!--SOLICITATION-NOTICE-->", SOLICITATION_NOTICE)
     body = body.replace("<!--ISSUE-ALERT-->", ISSUE_ALERT.rstrip("\n"))
     body = body.replace("<!--FUTURE-ISSUES-->", future_issues())
+    body = body.replace("<!--PRINT-RATES-->", print_rates())
     body = body.replace("<!--PAST-ISSUES-->", past_issues())
     body = body.replace("<!--PAST-ISSUES-STRIP-->", past_issues_strip())
     if name in DRAFTS:
         body = ('<div class="draft" role="note"><strong>Draft for review.</strong> This page is not approved for publication. '
                 'Items marked &ldquo;Decision needed&rdquo; are open questions for DBW.</div>\n') + body
-    out += body.rstrip() + "\n\n" + ("" if app else FOOT)
+    if app:
+        out += body.rstrip() + "\n\n"
+    else:
+        # The regions the Website Editor may change (see netlify/lib/site-compose.mjs).
+        out += "<!--site:body-->\n" + body.strip() + "\n<!--/site:body-->\n\n<!--site:footer-->\n" + FOOT + "<!--/site:footer-->\n"
     uses_form = "data-dbw-form" in body
     if uses_form:
         out += '<script src="form.js"></script>\n'
@@ -345,6 +393,42 @@ def build(src: pathlib.Path) -> None:
     print("built", name)
 
 
+# The pages the Website Editor lists (newsroom > Website > Pages). Story pages (/articles/...)
+# stay with the story editor; volunteer and staff pages are left out.
+EDITOR_PAGES = [
+    ("/", "Home page", "Main pages"), ("/about", "About", "Main pages"), ("/magazine", "Magazine", "Main pages"),
+    ("/past-issues", "Past issues", "Main pages"), ("/today-in-history", "Today in Black Women\u2019s History", "Main pages"),
+    ("/donate", "Donate", "Main pages"), ("/get-involved", "Get Involved", "Main pages"), ("/advertise", "Advertise", "Main pages"),
+    ("/standards", "Our Standards", "Policies"), ("/privacy", "Privacy", "Policies"),
+    ("/write-for-us", "Write for Us", "Contributor and reader pages"), ("/letters", "DBW Letters", "Contributor and reader pages"), ("/talk-back", "Talk Back", "Contributor and reader pages"),
+    ("/her-flowers", "Her Flowers", "Contributor and reader pages"), ("/she-showed-up", "She Showed Up", "Contributor and reader pages"),
+    ("/be-featured", "Be Featured", "Contributor and reader pages"),
+    ("/news", "News", "News sections"), ("/the-long-look", "The Long Look", "News sections"), ("/leadership", "Leadership", "News sections"),
+    ("/money-business", "Money & Business", "News sections"), ("/health-wellness", "Health & Wellness", "News sections"),
+    ("/education-career", "Education & Career", "News sections"), ("/culture", "Culture", "News sections"),
+    ("/history-heritage", "History & Heritage", "News sections"), ("/my-two-cents", "My Two Cents", "News sections"),
+    ("/search", "Search", "News sections"),
+]
+
+
+def site_json() -> None:
+    """public/_site/site.json: the editor's page list and the menu and footer as built.
+    public/site-compose.mjs: the page assembly, for the editor's previews."""
+    import json, shutil
+    key = lambda p: "home" if p == "/" else p.strip("/").replace("/", "__")
+    group = {}
+    for page, g in NAV_GROUP.items():
+        group.setdefault(g, []).append("/" + page)
+    nav = {"links": [{"label": html.unescape(label), "href": href, "also": sorted(group.get(k, []))} for k, href, label in NAV],
+           "support": {"label": "Support DBW", "href": "donate.html"}}
+    footer = dict(FOOTER, groups=[{"label": g["label"], "links": [{"label": l[0], "href": l[1], "newTab": bool(len(l) > 2 and l[2])} for l in g["links"]]} for g in FOOTER["groups"]])
+    data = {"pages": [{"key": key(p), "path": p, "name": n, "group": g} for p, n, g in EDITOR_PAGES], "nav": nav, "footer": footer}
+    (ROOT / "public" / "_site").mkdir(exist_ok=True)
+    (ROOT / "public" / "_site" / "site.json").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    shutil.copyfile(ROOT / "netlify" / "lib" / "site-compose.mjs", ROOT / "public" / "site-compose.mjs")
+    print("built _site/site.json")
+
+
 def robots() -> None:
     """robots.txt. The sitemap itself (/sitemap.xml) is made by netlify/functions/sitemap.mjs,
     so it can list published stories; the build no longer writes one."""
@@ -362,3 +446,5 @@ if __name__ == "__main__":
     for page in pages:
         build(page)
     robots()
+    site_json()
+    rates_module()
