@@ -539,7 +539,7 @@ export async function viewAssets(view, _arg, ctx) {
 export async function viewSitewide(view, _arg, ctx) {
   X = ctx;
   view.appendChild(X.h("h1", { text: "Menu, footer, colors & fonts" }));
-  view.appendChild(X.h("p", { class: "note", text: "These show on every page, story pages included. Save a draft, check the preview, then publish. History keeps every version." }));
+  view.appendChild(X.h("p", { class: "note", text: "These show on every page, story pages included. Save a draft, check the preview, then publish. History keeps up to 60 revisions for each setting." }));
   let ov, site, homeBase;
   try { [ov, site, homeBase] = await Promise.all([X.api("/api/site", { action: "overview" }), siteJson(), baseHtml("/")]); } catch (e) { view.appendChild(X.h("p", { text: e.message })); return; }
   const work = {

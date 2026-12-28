@@ -1,7 +1,7 @@
 import {getStore} from '@netlify/blobs'
 import {createHash,publicEncrypt,randomBytes,createCipheriv,constants} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
-const site='cc3fac30-e329-440c-8c5e-bc3ce4f299e2',names=['newsroom','history','magazine','volunteer']
+const site='cc3fac30-e329-440c-8c5e-bc3ce4f299e2',names=['newsroom','history','magazine','volunteer','site']
 const checksum=data=>createHash('sha256').update(data).digest('hex')
 const oaep=key=>({key,padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'})
 function check(value){if(!value)throw Error('DBW snapshot check failed')}

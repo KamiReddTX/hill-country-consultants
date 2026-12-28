@@ -88,6 +88,14 @@
       var label = btn.textContent; btn.disabled = true; btn.textContent = "Sending…";
 
       var fd = new FormData(form);
+      if (form.getAttribute("name") === "talk-back") {
+        // Keep the subject tied to a controlled category, never to free text.
+        var kind = fd.get("kind");
+        if (["Reply to our reporting", "Report an error", "Something else"].indexOf(kind) === -1) {
+          btn.disabled = false; btn.textContent = label; return;
+        }
+        fd.set("subject", "Talk Back: " + kind);
+      }
       var files = form.querySelectorAll("input[type=file]");
       var jobs = [];
       Array.prototype.forEach.call(files, function (inp) {
