@@ -107,7 +107,7 @@
     [null, [["today", "Today"]]],
     ["Stories", [["articles", "Stories"], ["series", "Series"], ["history", "Today in History", true]]],
     ["Magazine", [["issues", "Issue plan", true], ["future", "Future issues (public)", true]]],
-    ["Website", [["pages", "Pages", "site"], ["sitewide", "Menu, footer & style", "admin"], ["assets", "Images & graphics", "site"], ["home", "Home page story blocks", true], ["topics", "Sections & topics", true], ["volunteer", "Volunteer listings", true]]],
+    ["Website", [["pages", "Pages", "site"], ["sitewide", "Menu, footer & style", "admin"], ["assets", "Images & graphics", "site"], ["home", "Home page story blocks", true], ["topics", "Sections & topics", true], ["volunteer", "Volunteer listings", true], ["resources", "Surveys & Downloadables", "admin"]]],
     ["System admin", [["staff", "Newsroom accounts", "admin"]]],
   ];
   // Graphic designers see only the Website Editor ("site"); "site" is also open to editors and administrators.
@@ -145,7 +145,7 @@
     if (ME.role === "designer" && ["pages", "assets", "account"].indexOf(parts[0]) < 0) parts = ["pages"];
     var um = $(".nr__user"); if (um) um.open = false;
     var mbtn = $("[data-menubtn]"); if (mbtn) { mbtn.setAttribute("aria-expanded", "false"); $("[data-tabs]").classList.remove("is-open"); }
-    if (dirty && route.last && route.last !== location.hash && (route.last.indexOf("#edit") === 0 || route.last.indexOf("#pages/") === 0 || route.last.indexOf("#sitewide") === 0)) {
+    if (dirty && route.last && route.last !== location.hash && (route.last.indexOf("#edit") === 0 || route.last.indexOf("#pages/") === 0 || route.last.indexOf("#sitewide") === 0 || route.last === "#resources")) {
       if (!confirm("Leave without saving your changes?")) { history.replaceState(null, "", route.last); return; }
       dirty = false;
     }
@@ -162,7 +162,7 @@
       view.appendChild(h("p", {}, [h("a", { href: "#today", text: "Back to Today" })]));
       return;
     }
-    var fn = { today: viewToday, pages: siteView("viewPages"), sitewide: siteView("viewSitewide"), assets: siteView("viewAssets"), articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, future: viewFuture, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, staff: viewStaff, account: viewAccount }[parts[0]] || viewToday;
+    var fn = { today: viewToday, pages: siteView("viewPages"), sitewide: siteView("viewSitewide"), assets: siteView("viewAssets"), articles: viewArticles, edit: viewEditor, series: viewSeries, history: viewHistory, issues: viewIssues, future: viewFuture, home: viewHome, topics: viewTopics, volunteer: viewVolunteer, resources: viewResources, staff: viewStaff, account: viewAccount }[parts[0]] || viewToday;
     fn(view, parts[1]);
   }
 
@@ -788,6 +788,68 @@
     var I = function (name, v, attrs) { return h("input", Object.assign({ type: "text", name: name, value: v || "" }, attrs || {})); };
     var T = function (name, v, rows) { return h("textarea", { name: name, rows: rows || 3, text: v || "" }); };
 
+    var readerKeys = Array.from(new Set(a.resourceKeys || []));
+    var resourceBox = h("div", {class:"nr__resourceBox"});
+    var editedResources = false;
+    function loadChoices() {
+      resourceBox.textContent="Loading approved resources…";
+      api("/api/articles",{action:"resourceChoices"}).then(function (data) {
+        if(!form.isConnected)return;
+        var choices=data.choices;
+        function draw(){
+          resourceBox.replaceChildren();
+          resourceBox.appendChild(h("p",{class:"fine",text:"Choose one survey and as many downloads or forms as you need. Save the story to keep your selections."}));
+          var picked=readerKeys.map(function(k){return choices.find(function(r){return r.slug===k})});
+          ["Surveys","Free Downloads","Forms"].forEach(function(category){
+            var opts=choices.filter(function(r){return r.category===category});
+            var survey=category==="Surveys";
+            var selected=survey&&picked.find(function(r){return r&&r.category===category});
+            var name=survey?"Survey":category==="Forms"?"Add a form":"Add a download";
+            var rows=opts.filter(function(r){return survey||!readerKeys.includes(r.slug)});
+            var hint=survey?"No survey":rows.length?"Choose…":opts.length?"All selected":"None available";
+            var picker=select("resource"+category.replace(/ /g,""),[["",hint]].concat(rows.map(function(r){return [r.slug,r.title]})),selected?selected.slug:"");
+            picker.disabled=!rows.length;
+            picker.onchange=function(){
+              if(selected)readerKeys=readerKeys.filter(function(k){return k!==selected.slug});
+              if(picker.value)readerKeys.push(picker.value);
+              editedResources=true;mark();draw();
+              var next=resourceBox.querySelector('[name="'+picker.name+'"]');
+              if(next&&!next.disabled)next.focus({preventScroll:true});
+            };
+            resourceBox.appendChild(field(name,picker));
+            if(!survey)picked.filter(function(r){return r&&r.category===category}).forEach(function(r){showChoice(r.slug,r.title)});
+          });
+          function showChoice(key,title){
+            resourceBox.appendChild(h("div",{class:"nr__resourceChoice"},[h("span",{text:title}),
+              h("button",{type:"button",class:"linkbtn",text:"Remove","aria-label":"Remove "+title,onclick:function(){
+                readerKeys=readerKeys.filter(function(k){return k!==key});editedResources=true;mark();draw()
+              }})]));
+          }
+          readerKeys.filter(function(k,i){return !picked[i]}).forEach(function(k){showChoice(k,"Unavailable · "+k)});
+          var buttons=h("div",{class:"nr__actions"});
+          if(ME.role==="admin")buttons.appendChild(h("button",{type:"button",class:"btn btn--ink",text:"Upload new PDF",onclick:async function(){
+            var modal=h("dialog",{class:"nr__resourceDialog","aria-label":"Upload approved PDF"});
+            view.appendChild(modal);
+            modal.onclose=function(){modal.remove()};
+            modal.showModal();
+            try{
+              var m=await import("/resources-admin.mjs");
+              var ctx=siteCtx();
+              ctx.reload=function(){modal.close()};ctx.setDirty=function(){};
+              await m.openLibrary(modal,ctx,function(item){
+                modal.close();readerKeys.push(item.slug);editedResources=true;mark();loadChoices()
+              });
+            }catch(e){modal.close();toast("Upload unavailable. Try again.",true)}
+          }}));
+          buttons.appendChild(h("button",{type:"button",class:"linkbtn",text:"Refresh list",onclick:loadChoices}));
+          resourceBox.appendChild(buttons);
+        }
+        draw()
+      }).catch(function(){
+        resourceBox.replaceChildren(h("p",{text:"Could not load resources. Saved links are preserved."}),h("button",{type:"button",class:"linkbtn",text:"Retry",onclick:loadChoices}));
+      });
+    }
+
     var docs = (a.documents || []).map(function (d) { return Object.assign({}, d); });
     var body = richText(a.body, { onchange: mark, onDocument: function (m, title) { addDoc({ mediaId: m.id, title: title, public: false }); } });
 
@@ -1052,6 +1114,7 @@
           isEditor() ? h("label", { class: "check" }, [h("input", { type: "checkbox", name: "breaking", checked: a.breaking }), h("span", { text: " Breaking news" })]) : null,
           a.updatedAt ? h("p", { class: "fine", text: "Last saved " + fmt(a.updatedAt) + (a.updatedByName ? " by " + a.updatedByName : "") }) : null,
         ], true),
+        isEditor()&&!liveLocked ? h("details",{class:"nr__resourcePanel",open:true},[h("summary",{text:"Related resources"}),resourceBox]) : null,
         group("Section and type", [
           field("Primary section", select("section", [["", "Choose\u2026"]].concat(secOpts), a.section), a.section ? null : "A planned story can wait; choose one before it moves past planning."),
           field("Magazine feature or column (optional)", I("feature", a.feature, { placeholder: "e.g. Her Body, She Was Here, A Woman in Full" })),
@@ -1099,6 +1162,7 @@
       ]),
     ]));
     view.appendChild(form);
+    if(isEditor()&&!liveLocked)loadChoices();
     dirty = !!(a._restored);
     if (locked || liveLocked) {
       $$("input, select, textarea, button[type=submit]", form).forEach(function (el) { el.disabled = true; });
@@ -1122,6 +1186,7 @@
     function collect() {
       var v = function (n) { return form.elements.namedItem(n) ? form.elements.namedItem(n).value : ""; };
       return {
+        resourceKeys: isEditor() && (editedResources || dirty && a.resourceKeys && (a._restored || a.savedAt)) ? readerKeys.slice() : undefined,
         id: a.id, review: reviewData(), baseUpdatedAt: base, title: v("title"), subtitle: v("subtitle"), summary: v("summary"), preview: v("preview"), body: body.get(),
         author: v("author"), contributors: v("contributors"), authorBio: v("authorBio"), section: v("section"), secondary: checked(secondary),
         contentType: v("contentType"), topics: checked(topics), places: checked(places), feature: v("feature"), planMonth: v("planMonth"),
@@ -1502,6 +1567,15 @@
   }
 
   /* ---------- volunteer positions ---------- */
+  async function viewResources(view) {
+    var holder = h("div");
+    view.appendChild(holder);
+    try {
+      var module = await import("/resources-admin.mjs");
+      if (holder.isConnected && ME && ME.role === "admin") await module.openLibrary(holder, siteCtx());
+    } catch (e) { holder.textContent = "Could not open the resource library. " + e.message; }
+  }
+
   function viewVolunteer(view, id) {
     view.appendChild(h("div", { class: "sec__head" }, [h("h1", { text: "Volunteer listings" }), h("span", { class: "nr__actions" }, [
       h("button", { type: "button", class: "btn btn--ink", text: "Load the 15 positions as drafts", onclick: function () {

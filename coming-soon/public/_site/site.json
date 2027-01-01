@@ -265,6 +265,11 @@
       "newTab": false
      },
      {
+      "label": "Surveys & Downloadables",
+      "href": "/surveys-downloadables",
+      "newTab": false
+     },
+     {
       "label": "DBW Letters",
       "href": "letters.html",
       "newTab": false

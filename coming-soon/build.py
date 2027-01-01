@@ -288,7 +288,7 @@ FOOTER = {
             ["Privacy", "privacy.html"], ["Contact", "about.html#contact"], ["Support DBW", "donate.html"]]},
         {"label": "Get involved", "links": [
             ["Her Flowers", "her-flowers.html"], ["She Showed Up", "she-showed-up.html"], ["Be featured", "be-featured.html"],
-            ["DBW Letters", "letters.html"], ["Talk Back", "talk-back.html"], ["Write for us", "write-for-us.html"], ["Host free copies", "get-involved.html#host"],
+            ["Surveys & Downloadables", "/surveys-downloadables"], ["DBW Letters", "letters.html"], ["Talk Back", "talk-back.html"], ["Write for us", "write-for-us.html"], ["Host free copies", "get-involved.html#host"],
             ["Advertise", "advertise.html"]]},
         {"label": "Read, listen and follow", "links": [
             ["Today in Black Women\u2019s History", "today-in-history.html"], ["Magazine", "magazine.html"], ["Past issues", "past-issues.html"],
@@ -366,7 +366,8 @@ def build(src: pathlib.Path) -> None:
         out += "<!--site:body-->\n" + body.strip() + "\n<!--/site:body-->\n\n<!--site:footer-->\n" + FOOT + "<!--/site:footer-->\n"
     uses_form = "data-dbw-form" in body
     if uses_form:
-        out += '<script src="form.js"></script>\n'
+        source = "form.js?v=dbw-tb-1" if name == "talk-back.html" else "form.js"
+        out += f'<script src="{source}"></script>\n'
     if "data-future" in body:
         out += '<script src="future.js"></script>\n'
     if "data-newshome" in body:

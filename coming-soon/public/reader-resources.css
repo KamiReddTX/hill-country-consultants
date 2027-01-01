@@ -1,0 +1,32 @@
+.rr{max-width:1040px;margin:0 auto;padding:44px 20px 70px;overflow-wrap:anywhere}
+.rr h1,.rr h2,.rr h3{font-family:var(--serif);font-weight:600;line-height:1.1;letter-spacing:-.02em;margin:0}
+.rr h1{font-size:clamp(36px,5vw,58px);margin:12px 0}
+.rr-intro,.rr-item p,.rr-empty{line-height:1.55;color:var(--text-2);margin:8px 0 0}
+.rr-intro{font-size:18px}
+#rr-tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end;gap:16px;margin:30px 0 12px;padding:20px;background:var(--paper-2);border-top:3px solid var(--ink)}
+#rr-tools label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#rr-tools input,#rr-tools select{margin-top:8px;display:block;width:100%;height:46px;border:1px solid var(--rule-2);background:white;color:var(--ink);font:16px var(--sans);padding:8px 12px;border-radius:0}
+#rr-clear{border:0;background:none;cursor:pointer;text-decoration:underline;text-underline-offset:4px;font:600 14px var(--sans);color:var(--red);min-height:44px}
+#rr-count{font-size:14px;color:var(--text-3);margin:14px 0}
+.rr-group{margin-top:34px}
+.rr h2{font-size:30px;padding:0 0 11px;border-bottom:1px solid var(--ink)}
+.rr-item{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-top:16px;padding:24px;background:white;border:1px solid var(--rule);border-left:4px solid var(--gold)}
+.rr-item h3{color:var(--red);font-size:25px}
+.rr-item p{max-width:64ch}
+.rr-item .btn{display:flex;justify-content:center;align-items:center;gap:14px;flex:none}
+.rr-item .btn span{font-size:19px;line-height:1}
+.rr-item .rr-related{margin-top:18px;color:var(--text-3);font-size:14px}
+.rr-related span{color:var(--ink);text-transform:uppercase;font-weight:bold;letter-spacing:.12em;font-size:10px;margin-right:6px}
+.rr-empty{font-size:15px;color:var(--text-3);margin-top:14px}
+@media(max-width:680px){
+ .rr{padding:28px 16px 40px}.rr-intro{font-size:16px}
+ #rr-tools{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px}
+ #rr-tools label:first-child{grid-column:1/-1}
+ #rr-tools input,#rr-tools select{padding:8px}
+ .rr-item{flex-direction:column;align-items:stretch;padding:18px;gap:16px}
+ .rr-item .rr-related{margin-top:12px}.rr h2{font-size:26px}.rr-group{margin-top:24px}
+}
+
+.rr-item[id]{scroll-margin-top:72px}
+.rr-item:target{border-color:var(--red);background:var(--gold-wash);outline:2px solid var(--gold);outline-offset:3px}
+#rr-unavailable{padding:14px;background:var(--gold-wash);border-left:4px solid var(--red)}

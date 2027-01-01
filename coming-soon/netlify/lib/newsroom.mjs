@@ -1,3 +1,4 @@
+import {articleLink,button as resourceButton} from "./resources.mjs";
 import { checkStory } from "./review.mjs";
 // The newsroom: articles, sections, topics, series, revisions and search.
 // Store "newsroom" (see core.mjs for the preview/live split):
@@ -279,6 +280,7 @@ export async function saveArticle(st, user, input) {
     components: (Array.isArray(input.components) ? input.components : []).slice(0, 20)
       .map((c) => ({ type: COMPONENTS.includes(c.type) ? c.type : "Notes", title: clean(c.title, 200), html: cleanHTML(c.html) }))
       .filter((c) => textOf(c.html)),
+    resourceKeys: CAN.editAnyArticle(user) && Array.isArray(input.resourceKeys) ? input.resourceKeys : existing?.resourceKeys || [],
     documents: sources, review: decision.review,
     corrections: (Array.isArray(input.corrections) ? input.corrections : []).slice(0, 40)
       .map((c) => ({ date: clean(c.date, 40), kind: c.kind === "update" ? "update" : "correction", text: clean(c.text, 2000) })).filter((c) => c.text),
@@ -524,6 +526,14 @@ export function articleHTML(a, extras = {}) {
   if (placed.rest.length) out.push('<section class="story__gallery" aria-label="More photos">' + placed.rest.map((p) => figure(p, "story__fig")).join("") + "</section>");
   for (const c of a.components || []) {
     out.push('<section class="story__part"><h2>' + esc(c.title || c.type) + "</h2>" + c.html + "</section>");
+  }
+  if(extras.resources?.length){
+    out.push('<section class="story__part story__docs" data-reader-resources><h2>Related resources</h2><ul>');
+    for(const resource of extras.resources){
+      const action=resource.category==="Free Downloads"?"View download":resourceButton(resource);
+      out.push('<li><a href="'+esc(articleLink(resource))+'">'+esc(resource.title)+'</a> · '+action+'</li>');
+    }
+    out.push("</ul></section>");
   }
   const docs = (a.documents || []).filter((d) => d.public);
   if (docs.length) {

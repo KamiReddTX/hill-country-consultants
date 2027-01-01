@@ -1,4 +1,6 @@
 // /articles/<slug>: one article, in full. Drafts open only with a staff preview link.
+import {options,selectedResources} from "../lib/resources.mjs";
+import {siteStore} from "../lib/site.mjs";
 import { store, verify } from "../lib/core.mjs";
 import { renderPage, SITE } from "../lib/page.mjs";
 import { allIssues, publicIssue } from "../lib/issues.mjs";
@@ -39,18 +41,25 @@ export default async (req, context) => {
     if (related.length >= 3) break;
     if (x.id !== a.id && !related.includes(x) && (x.section === a.section || (x.topics || []).some((t) => (a.topics || []).includes(t)))) related.push(x);
   }
+  let resources=[];
+  if(a.resourceKeys?.length){
+    try{resources=selectedResources(await options(siteStore(context)),a.resourceKeys)}
+    catch{console.warn("DBW resource library temporarily unavailable")}
+  }
   const main = '<main id="main">' + (preview ? '<p class="preview-bar">Staff preview. This is not public' + (isLive(a) ? " (the published version may differ until you save)" : " yet") + ".</p>" : "") +
-    articleHTML(a, { issue: a.planMonth ? publicIssue((await allIssues(st)).find((i) => i.month === a.planMonth)) : null, series, seriesNav, related: related.slice(0, 3).map((x) => card(x, 25)) }) + "</main>";
+    articleHTML(a, { resources, issue: a.planMonth ? publicIssue((await allIssues(st)).find((i) => i.month === a.planMonth)) : null, series, seriesNav, related: related.slice(0, 3).map((x) => card(x, 25)) }) + "</main>";
   const desc = a.metaDescription || a.socialDescription || a.subtitle || excerpt(a.text, 30);
   const head = '<script type="application/ld+json">' + articleLD(a) + "</script>" +
     '<meta property="og:type" content="article"><meta property="article:published_time" content="' + a.publishAt + '">' +
     (a.author ? '<meta name="author" content="' + a.author.replace(/"/g, "&quot;") + '">' : "") +
     (a.image?.alt ? '<meta property="og:image:alt" content="' + a.image.alt.replace(/"/g, "&quot;") + '">' : "");
-  return renderPage(req, {
+  const result=await renderPage(req, {
     title: (a.seoTitle || a.title) + " \u00b7 DBW News", description: desc, canonical: SITE + "/articles/" + a.slug,
     image: a.image?.url, head, main, nav: SECTION[a.section]?.page, robots: preview ? "noindex" : "index, follow", private: preview,
     scripts: ["/share.js"],
   });
+  if(a.resourceKeys?.length&&!preview)result.headers.set("cache-control","no-store");
+  return result;
 };
 
 export const config = { path: "/articles/:slug" };

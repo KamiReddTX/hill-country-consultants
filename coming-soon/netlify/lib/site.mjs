@@ -112,7 +112,7 @@ export function cleanGlobal(name, d) {
 /* ---------------- pages ---------------- */
 
 // Addresses a new page may not take: everything the site, the newsroom and the functions already use.
-const RESERVED = /^\/(api|articles|series|volunteer|staff|newsroom|page-template|history|history-desk|covers|vendor|_site|search|sitemap|robots|404|index)(\/|$|\.)/;
+const RESERVED = /^\/(surveys-downloadables|api|articles|series|volunteer|staff|newsroom|page-template|history|history-desk|covers|vendor|_site|search|sitemap|robots|404|index)(\/|$|\.)/;
 export function checkNewPath(path, existing) {
   const p = normPath(path);
   if (!/^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/.test(p)) return { error: "Use lowercase letters, numbers and dashes for the address, like /our-team." };

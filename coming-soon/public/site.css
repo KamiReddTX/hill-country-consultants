@@ -795,3 +795,14 @@ footer { background: var(--ink); color: var(--cream); margin-top: 36px; }
 .nr__sitepages { border: 1px solid var(--rule); padding: 8px 12px; margin: 10px 0; }
 .nr__sitepages .nr__checks { max-height: 220px; overflow-y: auto; }
 .rates__note { font-size: 15px; line-height: 1.6; color: var(--text-2); margin: 0 0 12px; font-style: italic; }
+
+/* Story editor, separate from private evidence. */
+.nr__resourcePanel {margin:16px 0;padding:16px;background:var(--white);border:1px solid var(--rule);border-top:3px solid var(--gold);min-width:0}
+.nr__resourcePanel summary {font:600 22px var(--serif);cursor:pointer}
+.nr__resourceBox .fine {line-height:1.5;margin:12px 0 18px}
+.nr__resourceChoice {display:flex;gap:12px;justify-content:space-between;align-items:center;background:var(--paper-2);padding:6px 12px;margin:-5px 0 14px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.nr__resourceBox .linkbtn {min-height:40px}
+.nr__resourceBox select {max-width:100%;min-width:0}
+.nr__resourceDialog {width:min(96vw,650px);border:1px solid var(--rule);background:var(--paper);padding:20px;color:var(--ink);max-height:90vh}
+.nr__resourceDialog::backdrop {background:rgba(20,17,15,.6)}
+.nr__resourceDialog h1 {margin:0;font:600 30px var(--serif)}

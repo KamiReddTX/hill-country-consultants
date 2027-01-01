@@ -12,6 +12,9 @@ import {
 import { PLANNING } from "../lib/planning.mjs";
 import { allIssues, saveIssues } from "../lib/issues.mjs";
 
+import { options } from "../lib/resources.mjs";
+import { siteStore } from "../lib/site.mjs";
+
 const PER_PAGE = 12;
 
 export default async (req, context) => {
@@ -46,6 +49,10 @@ export default async (req, context) => {
   if (!CAN.newsroom(me)) return deny("open the newsroom's stories"); // graphic designers: website pages only
 
   switch (b.action) {
+    case "resourceChoices": {
+      if(!CAN.editAnyArticle(me))return deny("link public resources");
+      return json({choices:await options(siteStore(context))});
+    }
     case "setup": {
       const series = await allSeries(st);
       const staffList = CAN.editAnyArticle(me) ? (await staffUsers(st)).filter((u) => !u.disabled).map((u) => ({ id: u.id, name: u.name, role: u.role })) : [];
@@ -68,7 +75,20 @@ export default async (req, context) => {
       return json({ article: a, autosave: auto && auto.savedAt > a.updatedAt ? auto : null });
     }
     case "save": {
-      const r = await saveArticle(st, me, b.article || {});
+      const input=b.article || {};
+      const keys=input.resourceKeys;
+      if(keys!==undefined){
+        if(!CAN.editAnyArticle(me))return deny("link public resources");
+        if(!Array.isArray(keys)||keys.some(k=>typeof k!=="string"))return json({error:"Choose resources from the list."},400);
+        input.resourceKeys=[...new Set(keys)];
+        if(input.resourceKeys.length){
+          const library=await options(siteStore(context));
+          const found=input.resourceKeys.map(k=>library.find(row=>row.slug===k));
+          if(found.some(r=>!r))return json({error:"A resource is unavailable. Refresh Related resources and check the selection."},400);
+          if(found.filter(r=>r.category==="Surveys").length>1)return json({error:"Choose one survey per story."},400);
+        }
+      }
+      const r = await saveArticle(st, me, input);
       if (r.error) return json(r, r.conflict ? 409 : 400);
       // A document becomes downloadable only when an editor ticks "Public" and the article is live.
       for (const d of r.article.documents || []) {

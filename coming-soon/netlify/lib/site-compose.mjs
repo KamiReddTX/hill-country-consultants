@@ -177,7 +177,15 @@ export function renderNav(nav, path) {
 }
 /** The footer, in the same markup build.py writes. */
 export function renderFooter(f) {
-  const groups = (f.groups || []).map((g, i) => '    <nav class="foot__links' + (i === (f.groups.length - 1) ? " foot__links--social" : "") + '" aria-label="' + esc(g.label) + '">\n' +
+  // Older customized footers predate the library. Preserve their links and order.
+  const path = "/surveys-downloadables";
+  const current = (f.groups || []).slice();
+  if (!current.some(g => (g.links || []).some(l => normPath(abs(l.href)) === path))) {
+    const i = Math.min(1,Math.max(0,current.length-1));
+    const group = current[i] || {label:"Reader resources"};
+    current[i] = {...group,links:[{label:"Surveys & Downloadables",href:path},...(group.links || [])]};
+  }
+  const groups = current.map((g, i) => '    <nav class="foot__links' + (i === (current.length - 1) ? " foot__links--social" : "") + '" aria-label="' + esc(g.label) + '">\n' +
     (g.links || []).map((l) => '      <a href="' + esc(abs(l.href)) + '"' + (l.newTab ? ' target="_blank"' : "") + (/^https?:/.test(l.href) ? ' rel="noopener"' : "") + ">" + esc(l.label) + "</a>").join("\n") + "\n    </nav>\n").join("");
   const email = f.email || "info@dbw-news.com", phone = f.phone || "";
   return '<footer class="dark">\n  <div class="foot">\n    <strong>' + esc(f.name || "DBW News") + "</strong>\n" + groups +
