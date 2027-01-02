@@ -3,6 +3,7 @@ import {allArticles,isLive} from "../lib/newsroom.mjs";
 import {siteStore} from "../lib/site.mjs";
 import {renderPage,SITE} from "../lib/page.mjs";
 import {root,readable,readCatalog,change,pdfKey,button,categories} from "../lib/resources.mjs";
+import {bundledPdf} from "../lib/reader-download-seeds.mjs";
 
 const headers={"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"};
 const missing=()=>new Response("Resource unavailable",{status:404,headers});
@@ -60,8 +61,9 @@ export default async(req,ctx)=>{
   const row=rows.find(r=>root+"/"+r.slug===path);
   if(!row)return missing();
   if(row.url)return new Response(null,{status:302,headers:{...headers,location:row.url}});
-  const data=await st.get(pdfKey(row.hash),{type:"arrayBuffer"});
+  const data=(await st.get(pdfKey(row.hash),{type:"arrayBuffer"})) ?? bundledPdf(row.hash);
   if(!data)return missing();
   return new Response(req.method==="HEAD"?null:data,{headers:{...headers,"content-type":"application/pdf","content-disposition":'attachment; filename="'+row.slug+'"',"content-security-policy":"sandbox; default-src 'none'"}});
 };
 export const config={path:["/api/reader-resources","/surveys-downloadables","/surveys-downloadables/:resource"]};
+

@@ -1,5 +1,6 @@
 import {createHash} from "node:crypto";
 import {clean,slugify,updateJSON,newId} from "./core.mjs";
+import {seedDownloads,withSeedDownloads} from "./reader-download-seeds.mjs";
 
 export const root="/surveys-downloadables";
 export const categories=["Free Downloads","Surveys","Forms"];
@@ -7,14 +8,14 @@ export const key="reader-resources/catalog-v1";
 export const pdfKey=hash=>"reader-resources/files/"+hash;
 const drive="https://drive.usercontent.google.com/download?id=1c1ssINiphQPL2edMNjTcsdrDGV0uxly9&export=download";
 const original="7b2f182aa9bb53efcf5172da901378e0bc3286691709957017b2e91a6d92f796";
-const initial=[{
+const initial=[...seedDownloads,{
   slug:"pathways-paperwork-checklist.pdf", title:"Pathways Paperwork Checklist",
   description:"Keep track of your Georgia Pathways renewal date, the paperwork to gather and where to get help.",
   category:"Free Downloads", related:"Read This Before Your Medicaid Renewal",
   url:drive, sourceHash:original, approved:true, revision:"pathways-original"
 }];
 // The seed is a reference to the existing approved public file. An empty list never re-seeds it.
-export const readCatalog=async st=>(await st.get(key,{type:"json"})) ?? structuredClone(initial);
+export const readCatalog=async st=>withSeedDownloads((await st.get(key,{type:"json"})) ?? structuredClone(initial));
 export const button=r=>r.category==="Surveys"?"Take survey":r.category==="Forms"?"Open form":"Download PDF";
 function assert(ok,message){if(!ok)throw new Error(message)}
 function publicForm(raw){
@@ -57,6 +58,7 @@ export async function change(st,user,b,file){
     }
   }
   return updateJSON(st,key,async rows=>{
+    rows=withSeedDownloads(rows);
     const old=rows.find(r=>r.slug===slug);
     assert(b.slug?old&&b.revision===old.revision:!old,"That address already exists or someone edited it. Reopen the existing entry.");
     const audit={by:user.id,at:new Date().toISOString(),revision:newId()};
@@ -90,3 +92,4 @@ export function selectedResources(choices,keys){
 export function articleLink(r){
   return root+(r.category==="Free Downloads"?"#download-"+r.slug.slice(0,-4):"/"+r.slug);
 }
+
